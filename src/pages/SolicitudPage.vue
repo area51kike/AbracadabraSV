@@ -60,47 +60,55 @@
         </ul>
       </q-expansion-item>
 
-      <q-card flat bordered>
-        <q-card-section>
-          <p v-if="!mensajes.length" class="text-grey-7"
-            >Escribe el primer mensaje.</p
-          >
-          <q-chat-message
-            v-for="m in mensajes"
-            :key="m.id"
-            :text="[m.monto ? `💰 Cotización: $${m.monto}. ${m.texto}` : m.texto]"
-            :sent="m.autorId === sesion.usuario.uid"
-            :bg-color="
-              m.autorId === sesion.usuario.uid ? 'deep-purple-1' : 'grey-3'
-            "
-          />
+      <q-card flat bordered class="chat">
+        <q-card-section class="chat-barra row items-center no-wrap">
+          <q-avatar color="amber" text-color="black"><img v-if="!esMago && fotoMago" :src="fotoMago" alt="" /><span v-else>{{ esMago ? solicitud.clienteNombre.charAt(0) : '🎩' }}</span></q-avatar>
+          <div class="col q-ml-md"><div class="chat-nombre">{{ esMago ? solicitud.clienteNombre : solicitud.magoNombre }}</div><div>{{ esMago ? 'Tu cliente' : 'Tu mago' }}</div></div>
+          <q-btn flat no-caps icon="palette" label="Personalizar">
+            <q-menu>
+              <div class="q-pa-md" style="width: 250px">
+                <div>Color de tus mensajes</div>
+                <q-btn v-for="t in temas" :key="t.nombre" round unelevated size="sm" class="q-mr-sm q-my-sm" :style="{ background: t.color }" :icon="estilo.color === t.color ? 'check' : undefined" text-color="white" :aria-label="t.nombre" @click="estilo.color = t.color" />
+                <div>Fondo</div>
+                <q-btn-toggle v-model="estilo.fondo" no-caps spread :options="fondos" class="q-my-sm" />
+                <q-toggle v-model="estilo.grande" label="Letra grande" />
+              </div>
+            </q-menu>
+          </q-btn>
         </q-card-section>
+        <div ref="caja" class="chat-caja q-pa-md" :class="[`fondo-${estilo.fondo}`, { grande: estilo.grande }]" :style="{ '--burbuja': estilo.color }">
+          <p v-if="!mensajes.length" class="text-center">🎩 Escribe el primer mensaje o toca una sugerencia.</p>
+          <div v-for="(m, i) in mensajes" :key="m.id" class="column">
+            <div v-if="dia(m) !== dia(mensajes[i - 1])" class="chat-dia">{{ dia(m) }}</div>
+            <div class="burbuja" :class="{ mia: m.autorId === sesion.usuario.uid }">
+              <div v-if="m.monto" class="cotizacion">Cotización <strong>${{ Number(m.monto).toFixed(2) }}</strong></div>
+              <div>{{ m.texto }}</div>
+              <small>{{ hora(m) }}</small>
+            </div>
+          </div>
+        </div>
         <q-card-section>
-          <div class="q-gutter-xs q-mb-sm">
+          <q-banner v-if="falloEnvio" rounded class="bg-red-2 q-mb-md" role="alert">{{ falloEnvio }}</q-banner>
+          <div class="q-gutter-sm q-mb-md">
             <q-chip v-for="a in atajos" :key="a" clickable @click="texto = a">{{ a }}</q-chip>
           </div>
-          <q-form v-if="esMago && abierta" class="row q-col-gutter-sm q-mb-sm" @submit="cotizar">
-            <q-input v-model.number="monto" class="col-4" outlined dense type="number" min="1" step="0.01" prefix="$" label="Monto" />
-            <q-input v-model="incluye" class="col" outlined dense maxlength="900" label="Qué incluye" />
-            <div class="col-auto"><q-btn type="submit" outline color="primary" no-caps label="Cotizar" /></div>
-          </q-form>
-          <q-form @submit="enviar">
-            <q-input
-              v-model="texto"
-              outlined
-              dense
-              maxlength="1000"
-              placeholder="Mensaje"
-            >
-              <template #after
-                ><q-btn
-                  type="submit"
-                  flat
-                  round
-                  icon="send"
-                  aria-label="Enviar"
-              /></template>
+          <q-form class="row no-wrap items-end q-gutter-x-sm" @submit="enviar">
+            <q-input v-model="texto" class="col" outlined autogrow maxlength="1000" placeholder="Escribe tu respuesta" @keydown.enter.exact.prevent="enviar">
+              <template #prepend>
+                <q-btn flat round icon="mood" aria-label="Emojis">
+                  <q-menu><div class="q-pa-sm"><q-btn v-for="e in emojis" :key="e" flat :label="e" @click="texto += e" /></div></q-menu>
+                </q-btn>
+              </template>
             </q-input>
+            <q-btn type="submit" class="btn-enviar" unelevated no-caps icon="send" label="Enviar" :disable="!texto.trim()" />
+          </q-form>
+          <q-form v-if="esMago && abierta" class="caja-cotizar q-mt-lg" @submit="cotizar">
+            <div class="chat-nombre q-mb-sm">Enviar un precio</div>
+            <div class="row q-col-gutter-sm">
+              <q-input v-model.number="monto" class="col-12 col-sm-3" outlined bg-color="white" type="number" min="1" step="0.01" prefix="$" label="Monto" />
+              <q-input v-model="incluye" class="col-12 col-sm" outlined bg-color="white" maxlength="900" label="Qué incluye" />
+              <div class="col-12 col-sm-auto"><q-btn type="submit" class="btn-cotizar full-width" unelevated no-caps icon="request_quote" label="Cotizar" /></div>
+            </div>
           </q-form>
         </q-card-section>
       </q-card>
@@ -139,6 +147,7 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
@@ -146,7 +155,7 @@ import {
   setDoc,
   updateDoc
 } from 'firebase/firestore'
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { avisarError, db, entrar, sesion } from '@/lib/firebase.js'
 
@@ -169,6 +178,48 @@ const esMago = computed(() => solicitud.value?.magoId === sesion.usuario?.uid)
 const abierta = computed(() =>
   ['solicitada', 'aceptada'].includes(solicitud.value?.estado)
 )
+
+const temas = [
+  { nombre: 'Violeta', color: '#5b2bd9' },
+  { nombre: 'Rojo', color: '#b4234a' },
+  { nombre: 'Verde', color: '#0b6e56' },
+  { nombre: 'Noche', color: '#1b1035' }
+]
+const fondos = [
+  { label: 'Cartas', value: 'cartas' },
+  { label: 'Claro', value: 'claro' },
+  { label: 'Noche', value: 'noche' }
+]
+const emojis = ['✨', '🎩', '🃏', '👍', '🎉', '😊', '🙏', '📍']
+let guardado = {}
+try {
+  guardado = JSON.parse(localStorage.getItem('estiloChat')) || {}
+} catch {
+  guardado = {}
+}
+const estilo = reactive({ color: '#5b2bd9', fondo: 'cartas', grande: false, ...guardado })
+watch(estilo, e => {
+  try {
+    localStorage.setItem('estiloChat', JSON.stringify(e))
+  } catch {
+    // sin almacenamiento: el estilo dura hasta cerrar la página
+  }
+})
+
+const fotoMago = ref('')
+watch(() => solicitud.value?.magoId, async id => {
+  if (!id) return
+  const snap = await getDoc(doc(db, 'magos', id)).catch(() => null)
+  fotoMago.value = snap?.data()?.foto || ''
+})
+const fecha = m => m?.creado?.toDate() || new Date()
+const dia = m => (m ? fecha(m).toLocaleDateString('es-SV', { day: 'numeric', month: 'long' }) : '')
+const hora = m => fecha(m).toLocaleTimeString('es-SV', { hour: 'numeric', minute: '2-digit' })
+const caja = ref(null)
+watch(mensajes, async () => {
+  await nextTick()
+  caja.value?.scrollTo({ top: caja.value.scrollHeight })
+})
 
 let bajas = []
 const limpiar = () => bajas.splice(0).forEach(baja => baja())
@@ -200,15 +251,21 @@ onUnmounted(limpiar)
 
 const cambiar = estado => updateDoc(referencia, { estado }).catch(avisarError)
 
+const falloEnvio = ref('')
 function enviar() {
   const mensaje = texto.value.trim()
   if (!mensaje) return
   texto.value = ''
+  falloEnvio.value = ''
   addDoc(collection(referencia, 'mensajes'), {
     texto: mensaje,
     autorId: sesion.usuario.uid,
     creado: serverTimestamp()
-  }).catch(avisarError)
+  }).catch(error => {
+    texto.value = mensaje
+    falloEnvio.value = `No se envió tu mensaje (${error.code || error.message})`
+    avisarError(error)
+  })
 }
 
 function cotizar() {

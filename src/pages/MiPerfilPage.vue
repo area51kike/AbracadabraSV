@@ -57,22 +57,14 @@
           Guarda tu perfil para poder subir fotos.
         </q-banner>
 
-        <q-file
-          outlined
-          label="Foto principal"
-          accept="image/*,.heic,.heif"
-          :model-value="null"
-          :disable="!existe || subiendo"
-          @update:model-value="subirFoto"
-        >
+        <div class="text-h6">Tu foto de portada</div>
+        <p>Es la primera que ven tus clientes.</p>
+        <img v-if="form.foto" :src="form.foto" alt="Foto de portada" class="previa-principal" />
+        <q-btn v-if="form.foto" outline no-caps icon="edit" label="Editar portada" :disable="subiendo" @click="editarUrl(form.foto)" />
+        <q-file outlined label="Subir una portada nueva" accept="image/*,.heic,.heif" :model-value="null" :disable="!existe || subiendo" @update:model-value="elegirPortada">
           <template #prepend><q-icon name="photo_camera" /></template>
         </q-file>
-        <img
-          v-if="form.foto"
-          :src="form.foto"
-          alt="Foto principal"
-          class="previa-principal"
-        />
+        <EditorFoto :archivo="porEditar" @cancelar="porEditar = null" @listo="guardarEditada" />
 
         <q-file
           outlined
@@ -97,10 +89,12 @@
               alt="Foto de galería"
               class="full-width foto rounded-borders"
             />
-            <div class="row items-center justify-between">
+            <q-badge v-if="form.foto === url" color="amber" text-color="black">Portada actual</q-badge>
+            <q-btn v-else unelevated no-caps dense color="primary" class="full-width" label="Poner de portada" @click="confirmarPortada(url)" />
+            <q-btn flat no-caps dense class="full-width" icon="edit" label="Editar" :disable="subiendo" @click="editarUrl(url)" />
+            <q-btn flat no-caps dense class="full-width" color="negative" icon="delete" label="Quitar" @click="confirmarQuitar(i)" />
+            <div class="row justify-between">
               <q-btn flat round dense icon="chevron_left" aria-label="Mover antes" :disable="i === 0" @click="mover(i, -1)" />
-              <q-btn flat round dense icon="star" aria-label="Usar como foto principal" :color="form.foto === url ? 'amber' : 'grey'" @click="form.foto = url" />
-              <q-btn flat round dense icon="delete" color="negative" aria-label="Quitar" @click="quitar(i)" />
               <q-btn flat round dense icon="chevron_right" aria-label="Mover después" :disable="i === form.galeria.length - 1" @click="mover(i, 1)" />
             </div>
           </div>
@@ -178,8 +172,9 @@ import {
   setDoc,
   updateDoc
 } from 'firebase/firestore'
-import { Notify } from 'quasar'
+import { Dialog, Notify } from 'quasar'
 import { reactive, ref, watch } from 'vue'
+import EditorFoto from '@/components/EditorFoto.vue'
 import { subirImagen } from '@/lib/archivos.js'
 import { optimizarImagen } from '@/utils/imagen.js'
 import { avisarError, db, entrar, sesion } from '@/lib/firebase.js'
@@ -270,7 +265,75 @@ async function subir(archivos, carpeta) {
   subiendo.value = false
 }
 
-const subirFoto = archivo => archivo && subir([archivo], 'perfil')
+const porEditar = ref(null)
+let destino = null // null = portada nueva; si no, la foto que se está editando
+
+async function elegirPortada(archivo) {
+  if (!archivo) return
+  try {
+    destino = null
+    porEditar.value = await optimizarImagen(archivo)
+  } catch (error) {
+    avisarError(error)
+  }
+}
+
+async function editarUrl(url) {
+  try {
+    const r = await fetch(`${url}?editar`, { cache: 'reload' })
+    if (!r.ok) throw new Error('No se pudo abrir la foto')
+    destino = url
+    porEditar.value = await r.blob()
+  } catch (error) {
+    avisarError(error)
+  }
+}
+
+// La portada anterior pasa a la galería para que no se pierda
+function conAnterior(nueva, galeria) {
+  const vieja = form.foto
+  if (!vieja || vieja === nueva || galeria.includes(vieja) || galeria.length >= 12) return galeria
+  return [...galeria, vieja]
+}
+
+async function aplicar(cambio) {
+  const antes = { foto: form.foto, galeria: [...form.galeria] }
+  try {
+    await updateDoc(referenciaPerfil(), cambio)
+    Object.assign(form, cambio)
+    Notify.create({
+      message: 'Cambio guardado',
+      timeout: 8000,
+      actions: [{ label: 'Deshacer', color: 'amber', handler: () => updateDoc(referenciaPerfil(), antes).then(() => Object.assign(form, antes)).catch(avisarError) }]
+    })
+  } catch (error) {
+    avisarError(error)
+  }
+}
+
+async function guardarEditada(blob) {
+  porEditar.value = null
+  subiendo.value = true
+  try {
+    const url = await subirImagen(blob, destino && destino !== form.foto ? 'galeria' : 'perfil')
+    if (!destino) await aplicar({ foto: url, galeria: conAnterior(url, form.galeria) })
+    else await aplicar({
+      foto: form.foto === destino ? url : form.foto,
+      galeria: form.galeria.map(g => (g === destino ? url : g))
+    })
+  } catch (error) {
+    avisarError(error)
+  } finally {
+    subiendo.value = false
+  }
+}
+
+const preguntar = (title, message, ok, hacer) =>
+  Dialog.create({ title, message, ok: { label: ok, noCaps: true }, cancel: { label: 'Cancelar', flat: true, noCaps: true } }).onOk(hacer)
+const confirmarPortada = url =>
+  preguntar('¿Cambiar tu portada?', 'Tus clientes verán esta foto primero. La anterior se guarda en la galería si hay espacio.', 'Sí, cambiar', () => aplicar({ foto: url, galeria: conAnterior(url, form.galeria) }))
+const confirmarQuitar = i =>
+  preguntar('¿Quitar esta foto?', 'Saldrá de tu galería.', 'Quitar', () => quitar(i))
 
 function subirGaleria(archivos) {
   if (!archivos?.length) return

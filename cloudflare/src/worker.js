@@ -32,6 +32,7 @@ export default {
       return new Response(objeto.body, {
         headers: {
           'Content-Type': objeto.httpMetadata.contentType,
+          'Access-Control-Allow-Origin': '*',
           'Cache-Control': 'public, max-age=31536000, immutable',
           'X-Content-Type-Options': 'nosniff'
         }
