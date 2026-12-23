@@ -1,0 +1,12 @@
+name = "abracadabra-archivos"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "abracadabrasv-5fe8e"
+# Dominios permitidos, separados por coma
+ORIGENES = "http://localhost:9000,https://tu-sitio.onrender.com"
+
+[[r2_buckets]]
+binding = "ARCHIVOS"
+bucket_name = "abracadabra-archivos"

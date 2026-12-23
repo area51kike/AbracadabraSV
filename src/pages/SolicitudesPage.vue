@@ -1,0 +1,81 @@
+<template>
+  <q-page padding class="contenedor">
+    <h1 class="text-h4">Solicitudes y chats</h1>
+    <q-btn
+      v-if="sesion.lista && !sesion.usuario"
+      color="primary"
+      no-caps
+      label="Entrar con Google"
+      @click="entrar"
+    />
+
+    <template v-else>
+      <section v-for="grupo in grupos" :key="grupo.campo">
+        <h2 class="text-h6">{{ grupo.titulo }}</h2>
+        <p v-if="!grupo.items.length" class="text-grey-7">Nada por ahora.</p>
+        <q-list v-else bordered separator class="bg-white rounded-borders">
+          <q-item
+            v-for="s in grupo.items"
+            :key="s.id"
+            :to="`/solicitud/${s.id}`"
+          >
+            <q-item-section>
+              <q-item-label>{{ s[grupo.nombre] }}</q-item-label>
+              <q-item-label caption
+                >{{ s.fechaEvento }} · {{ s.lugar }}</q-item-label
+              >
+            </q-item-section>
+            <q-item-section side
+              ><q-badge outline color="primary">{{
+                s.estado
+              }}</q-badge></q-item-section
+            >
+          </q-item>
+        </q-list>
+      </section>
+    </template>
+  </q-page>
+</template>
+
+<script setup>
+import { collection, onSnapshot, query, where } from 'firebase/firestore'
+import { onUnmounted, reactive, watch } from 'vue'
+import { avisarError, db, entrar, lista, sesion } from '@/lib/firebase.js'
+
+const grupos = reactive([
+  {
+    campo: 'clienteId',
+    nombre: 'magoNombre',
+    titulo: 'Magos que contacté',
+    items: []
+  },
+  {
+    campo: 'magoId',
+    nombre: 'clienteNombre',
+    titulo: 'Clientes que me contactaron',
+    items: []
+  }
+])
+let bajas = []
+const limpiar = () => bajas.splice(0).forEach(baja => baja())
+
+watch(
+  () => sesion.usuario,
+  usuario => {
+    limpiar()
+    if (!usuario) return
+    bajas = grupos.map(grupo =>
+      onSnapshot(
+        query(
+          collection(db, 'contrataciones'),
+          where(grupo.campo, '==', usuario.uid)
+        ),
+        snap => (grupo.items = lista(snap)),
+        avisarError
+      )
+    )
+  },
+  { immediate: true }
+)
+onUnmounted(limpiar)
+</script>

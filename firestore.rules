@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function conectado() { return request.auth != null; }
+    function soy(uid) { return conectado() && request.auth.uid == uid; }
+    function admin() {
+      return conectado() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function texto(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function cambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+
+    match /admins/{uid} {
+      allow get: if soy(uid);
+      allow write: if false;
+    }
+
+    match /magos/{uid} {
+      function perfilValido() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['nombre','ciudad','descripcion','foto','galeria','videos','aprobado','creado'])
+          && texto(d.nombre, 60) && texto(d.ciudad, 60) && texto(d.descripcion, 1500)
+          && d.foto is string && d.foto.size() <= 500
+          && d.galeria is list && d.galeria.size() <= 12
+          && d.videos is list && d.videos.size() <= 6;
+      }
+      allow read: if resource == null || resource.data.aprobado == true || soy(uid) || admin();
+      allow create: if soy(uid) && perfilValido()
+        && request.resource.data.aprobado == false
+        && request.resource.data.creado == request.time;
+      allow update: if (soy(uid) && perfilValido()
+          && cambia(['nombre','ciudad','descripcion','foto','galeria','videos']))
+        || (admin() && cambia(['aprobado']));
+    }
+
+    match /contrataciones/{id} {
+      function participa(d) { return soy(d.clienteId) || soy(d.magoId); }
+      allow read: if admin() || (resource != null && participa(resource.data));
+      allow create: if soy(request.resource.data.clienteId)
+        && request.resource.data.keys().hasOnly(['fechaEvento','lugar','detalle','magoId','magoNombre','clienteId','clienteNombre','estado','creado'])
+        && request.resource.data.magoId != request.auth.uid
+        && get(/databases/$(database)/documents/magos/$(request.resource.data.magoId)).data.aprobado == true
+        && request.resource.data.magoNombre == get(/databases/$(database)/documents/magos/$(request.resource.data.magoId)).data.nombre
+        && texto(request.resource.data.clienteNombre, 100)
+        && texto(request.resource.data.fechaEvento, 10)
+        && texto(request.resource.data.lugar, 120)
+        && texto(request.resource.data.detalle, 1000)
+        && request.resource.data.estado == 'solicitada'
+        && request.resource.data.creado == request.time;
+      allow update: if participa(resource.data) && cambia(['estado']) && (
+           (resource.data.estado in ['solicitada','aceptada'] && request.resource.data.estado == 'cancelada')
+        || (soy(resource.data.magoId) && resource.data.estado == 'solicitada' && request.resource.data.estado == 'aceptada')
+        || (soy(resource.data.magoId) && resource.data.estado == 'aceptada' && request.resource.data.estado == 'realizada'));
+
+      match /mensajes/{mensaje} {
+        function solicitud() { return get(/databases/$(database)/documents/contrataciones/$(id)).data; }
+        allow read: if participa(solicitud());
+        allow create: if participa(solicitud())
+          && request.resource.data.keys().hasOnly(['texto','autorId','creado'])
+          && soy(request.resource.data.autorId)
+          && texto(request.resource.data.texto, 1000)
+          && request.resource.data.creado == request.time;
+      }
+    }
+
+    match /testimonios/{id} {
+      function solicitud() { return get(/databases/$(database)/documents/contrataciones/$(id)).data; }
+      allow read: if resource == null || resource.data.aprobado == true || soy(resource.data.clienteId) || admin();
+      allow create: if soy(request.resource.data.clienteId)
+        && request.resource.data.keys().hasOnly(['magoId','clienteId','clienteNombre','texto','aprobado','creado'])
+        && solicitud().clienteId == request.auth.uid
+        && solicitud().magoId == request.resource.data.magoId
+        && solicitud().clienteNombre == request.resource.data.clienteNombre
+        && solicitud().estado == 'realizada'
+        && texto(request.resource.data.texto, 600)
+        && request.resource.data.aprobado == false
+        && request.resource.data.creado == request.time;
+      allow update: if admin() && cambia(['aprobado']);
+    }
+  }
+}

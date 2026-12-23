@@ -1,20 +1,15 @@
 <template>
-  <div
-    class="fullscreen bg-blue text-white text-center q-pa-md flex flex-center"
-  >
+  <div class="fullscreen flex flex-center text-center q-pa-md">
     <div>
-      <div style="font-size: 30vh"> 404 </div>
-
-      <div class="text-h2" style="opacity: 0.4"> Oops. Nothing here... </div>
-
+      <h1>404</h1>
+      <p>Esta página desapareció.</p>
       <q-btn
-        class="q-mt-xl"
-        color="white"
-        text-color="blue"
         unelevated
-        to="/"
-        label="Go Home"
+        rounded
         no-caps
+        color="primary"
+        to="/"
+        label="Volver al inicio"
       />
     </div>
   </div>
