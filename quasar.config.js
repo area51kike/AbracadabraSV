@@ -36,29 +36,14 @@ export default defineConfig((/* ctx */) => {
         // node: 'node22'
       },
 
-      // https://v2.quasar.dev/quasar-cli-vite/page-routing-with-vue-router#filename-based-routing
-      // filenameBasedRouting: true,
+      vueRouterMode: 'hash', // available values: 'hash', 'history'
 
-      vueRouterMode: 'hash' // available values: 'hash', 'history'
-      // vueRouterBase,
-
-      // publicPath: '/',
-      // define: {},
-      // defineEnv: {}
-      // ignorePublicFolder: true,
-      // minify: false,
-      // distDir
-
-      // extendViteConf (viteConf) {},
-      // viteVuePluginOptions: {},
-
-      // to write components with JSX/TSX:
-      // https://v2.quasar.dev/quasar-cli-vite/handling-vite#jsx-tsx
-      // vueJsx: true,
-
-      // vitePlugins: [
-      //   [ 'package-name', { ..pluginOptions.. }, { server: true, client: true } ]
-      // ]
+      env: {
+        QCLI_FB_API_KEY: process.env.QCLI_FB_API_KEY,
+        QCLI_FB_AUTH_DOMAIN: process.env.QCLI_FB_AUTH_DOMAIN,
+        QCLI_FB_PROJECT_ID: process.env.QCLI_FB_PROJECT_ID,
+        QCLI_FB_APP_ID: process.env.QCLI_FB_APP_ID
+      }
     },
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#devserver
