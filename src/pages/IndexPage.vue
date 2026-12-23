@@ -3,17 +3,6 @@
     <header class="portada">
       <h1>Nuestros magos</h1>
       <div class="filtros">
-        <q-select
-          v-model="ciudad"
-          dense
-          outlined
-          clearable
-          bg-color="white"
-          label="¿Dónde es tu evento?"
-          :options="departments"
-          class="filtro"
-          @update:model-value="cargar(true)"
-        />
         <q-toggle v-model="soloFavoritos" label="Solo favoritos" />
       </div>
     </header>
@@ -29,7 +18,6 @@
         <div v-else class="sin-foto">🎩</div>
         <div class="datos">
           <h2>{{ m.nombre }}</h2>
-          <span class="lugar"><q-icon name="place" /> {{ m.ciudad }}</span>
           <p>{{ m.descripcion }}</p>
           <strong>Ver perfil y contratar</strong>
         </div>
@@ -42,7 +30,7 @@
         >No hay favoritos entre los magos cargados.</p
       >
       <template v-else-if="!magos.length">
-        <p>Aún no hay magos publicados {{ ciudad ? `en ${ciudad}` : '' }}.</p>
+        <p>Aún no hay magos publicados.</p>
         <q-btn
           outline
           no-caps
@@ -73,13 +61,11 @@ import {
   where
 } from 'firebase/firestore'
 import { computed, ref } from 'vue'
-import { departments } from '@/data/content.js'
 import { avisarError, configurado, db } from '@/lib/firebase.js'
 import { leerFavoritos } from '@/utils/favoritos.js'
 
 const POR_PAGINA = 24
 const magos = ref([])
-const ciudad = ref(null)
 const cargando = ref(false)
 const hayMas = ref(false)
 const soloFavoritos = ref(false)
@@ -100,7 +86,6 @@ async function cargar(reiniciar) {
   }
   cargando.value = true
   const filtros = [where('aprobado', '==', true)]
-  if (ciudad.value) filtros.push(where('ciudad', '==', ciudad.value))
   if (ultimo) filtros.push(startAfter(ultimo))
   try {
     const snap = await getDocs(

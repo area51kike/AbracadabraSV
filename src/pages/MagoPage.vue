@@ -22,7 +22,6 @@
         <div v-else class="sin-foto perfil-foto">🎩</div>
         <div>
           <h1>{{ mago.nombre }}</h1>
-          <div><q-icon name="place" /> {{ mago.ciudad }}</div>
           <p v-if="mago.frase" class="frase">{{ mago.frase }}</p>
           <div v-if="mago.especialidades?.length">
             <q-chip v-for="e in mago.especialidades" :key="e" text-color="white" :style="{ background: mago.color }">{{ e }}</q-chip>

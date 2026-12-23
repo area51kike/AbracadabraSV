@@ -836,7 +836,8 @@ var worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origen = request.headers.get("Origin");
-    const cors = env.ORIGENES.split(",").includes(origen) ? {
+    const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origen);
+    const cors = local || env.ORIGENES.split(",").includes(origen) ? {
       "Access-Control-Allow-Origin": origen,
       "Access-Control-Allow-Headers": "Authorization, Content-Type",
       "Access-Control-Allow-Methods": "POST, OPTIONS",

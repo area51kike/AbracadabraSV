@@ -30,13 +30,6 @@
           maxlength="60"
           :rules="[requerido]"
         />
-        <q-select
-          v-model="form.ciudad"
-          outlined
-          label="Departamento"
-          :options="departments"
-          :rules="[requerido]"
-        />
         <q-input
           v-model="form.descripcion"
           outlined
@@ -187,7 +180,6 @@ import {
 } from 'firebase/firestore'
 import { Notify } from 'quasar'
 import { reactive, ref, watch } from 'vue'
-import { departments } from '@/data/content.js'
 import { subirImagen } from '@/lib/archivos.js'
 import { optimizarImagen } from '@/utils/imagen.js'
 import { avisarError, db, entrar, sesion } from '@/lib/firebase.js'
@@ -195,7 +187,6 @@ import { avisarError, db, entrar, sesion } from '@/lib/firebase.js'
 const router = useRouter()
 const form = reactive({
   nombre: '',
-  ciudad: '',
   descripcion: '',
   foto: '',
   galeria: [],
@@ -214,8 +205,8 @@ const requerido = v => Boolean(v?.trim()) || 'Campo obligatorio'
 async function cargar(usuario) {
   const snap = await getDoc(doc(db, 'magos', usuario.uid))
   if (snap.exists()) {
-    const { nombre, ciudad, descripcion, foto, galeria, videos } = snap.data()
-    Object.assign(form, { nombre, ciudad, descripcion, foto, galeria })
+    const { nombre, descripcion, foto, galeria, videos } = snap.data()
+    Object.assign(form, { nombre, descripcion, foto, galeria })
     const extra = snap.data()
     Object.assign(form, { frase: extra.frase || '', color: extra.color || '#5b2bd9', especialidades: extra.especialidades || [] })
     videosTexto.value = videos.join('\n')

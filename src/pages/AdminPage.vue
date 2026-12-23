@@ -27,7 +27,7 @@
         <q-item v-for="m in magos" :key="m.id">
           <q-item-section>
             <router-link :to="`/mago/${m.id}`"
-              >{{ m.nombre }} ({{ m.ciudad }})</router-link
+              >{{ m.nombre }}</router-link
             >
           </q-item-section>
           <q-item-section side>
