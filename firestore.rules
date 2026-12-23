@@ -19,8 +19,11 @@ service cloud.firestore {
     match /magos/{uid} {
       function perfilValido() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['nombre','ciudad','descripcion','foto','galeria','videos','aprobado','creado'])
+        return d.keys().hasOnly(['nombre','ciudad','descripcion','foto','galeria','videos','aprobado','creado','frase','color','especialidades','sinCuenta'])
           && texto(d.nombre, 60) && texto(d.ciudad, 60) && texto(d.descripcion, 1500)
+          && d.get('frase', '').size() <= 100
+          && d.get('color', '').size() <= 7
+          && d.get('especialidades', []).size() <= 6
           && d.foto is string && d.foto.size() <= 500
           && d.galeria is list && d.galeria.size() <= 12
           && d.videos is list && d.videos.size() <= 6;
@@ -30,7 +33,7 @@ service cloud.firestore {
         && request.resource.data.aprobado == false
         && request.resource.data.creado == request.time;
       allow update: if (soy(uid) && perfilValido()
-          && cambia(['nombre','ciudad','descripcion','foto','galeria','videos']))
+          && cambia(['nombre','ciudad','descripcion','foto','galeria','videos','frase','color','especialidades']))
         || (admin() && cambia(['aprobado']));
     }
 
