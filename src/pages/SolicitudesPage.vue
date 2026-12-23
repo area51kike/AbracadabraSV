@@ -1,6 +1,6 @@
 <template>
-  <q-page padding class="contenedor">
-    <h1 class="text-h4">Solicitudes y chats</h1>
+  <q-page padding class="contenedor elegante">
+    <h1 class="titulo">Solicitudes y chats</h1>
     <q-btn
       v-if="sesion.lista && !sesion.usuario"
       color="primary"
@@ -11,19 +11,22 @@
 
     <template v-else>
       <section v-for="grupo in grupos" :key="grupo.campo">
-        <h2 class="text-h6">{{ grupo.titulo }}</h2>
+        <h2 class="subtitulo">{{ grupo.titulo }}</h2>
         <p v-if="grupo.campo === 'magoId' && grupo.items.length">
           {{ grupo.items.length }} solicitudes,
           {{ grupo.items.filter(s => s.estado === 'aceptada').length }} por realizar y
           {{ grupo.items.filter(s => s.estado === 'realizada').length }} shows hechos.
         </p>
         <p v-if="!grupo.items.length" class="text-grey-7">Nada por ahora.</p>
-        <q-list v-else bordered separator class="bg-white rounded-borders">
+        <q-list v-else class="tarjetas">
           <q-item
             v-for="s in grupo.items"
             :key="s.id"
             :to="`/solicitud/${s.id}`"
           >
+            <q-item-section avatar>
+              <q-avatar size="52px" class="inicial">{{ s[grupo.nombre]?.charAt(0) }}</q-avatar>
+            </q-item-section>
             <q-item-section>
               <q-item-label>{{ s[grupo.nombre] }}</q-item-label>
               <q-item-label caption

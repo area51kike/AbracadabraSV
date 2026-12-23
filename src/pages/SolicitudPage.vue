@@ -9,12 +9,14 @@
     />
 
     <template v-else-if="solicitud">
-      <h1 class="text-h5"
+      <header class="ficha elegante">
+      <h1 class="titulo"
         >{{ solicitud.magoNombre }} y {{ solicitud.clienteNombre }}</h1
       >
-      <div>{{ solicitud.fechaEvento }} · {{ solicitud.lugar }}</div>
-      <p style="white-space: pre-line">{{ solicitud.detalle }}</p>
+      <div class="dato">{{ solicitud.fechaEvento }} · {{ solicitud.lugar }}</div>
+      <q-expansion-item dense label="Ver detalles de la solicitud"><p style="white-space: pre-line">{{ solicitud.detalle }}</p></q-expansion-item>
       <q-badge outline color="primary">{{ solicitud.estado }}</q-badge>
+      </header>
 
       <div class="q-my-md q-gutter-sm">
         <template v-if="esMago">
@@ -81,15 +83,17 @@
           <div v-for="(m, i) in mensajes" :key="m.id" class="column">
             <div v-if="dia(m) !== dia(mensajes[i - 1])" class="chat-dia">{{ dia(m) }}</div>
             <div class="burbuja" :class="{ mia: m.autorId === sesion.usuario.uid }">
-              <div v-if="m.monto" class="cotizacion">Cotización <strong>${{ Number(m.monto).toFixed(2) }}</strong></div>
+              <div v-if="m.monto" class="cotizacion">{{ m.texto.startsWith('Anticipo') ? 'Anticipo' : 'Cotización' }} <strong>${{ Number(m.monto).toFixed(2) }}</strong></div>
               <div>{{ m.texto }}</div>
+              <q-btn v-if="cuenta(m)" outline dense no-caps icon="content_copy" label="Copiar número de cuenta" class="q-px-sm q-mt-sm" @click="copiar(cuenta(m))" />
               <small>{{ hora(m) }}</small>
             </div>
           </div>
         </div>
         <q-card-section>
           <q-banner v-if="falloEnvio" rounded class="bg-red-2 q-mb-md" role="alert">{{ falloEnvio }}</q-banner>
-          <div class="q-gutter-sm q-mb-md">
+          <CobroMago v-if="esMago && abierta" :cotizado="cotizado" @enviar="mandar" />
+          <div class="atajos">
             <q-chip v-for="a in atajos" :key="a" clickable @click="texto = a">{{ a }}</q-chip>
           </div>
           <q-form class="row no-wrap items-end q-gutter-x-sm" @submit="enviar">
@@ -102,14 +106,15 @@
             </q-input>
             <q-btn type="submit" class="btn-enviar" unelevated no-caps icon="send" label="Enviar" :disable="!texto.trim()" />
           </q-form>
-          <q-form v-if="esMago && abierta" class="caja-cotizar q-mt-lg" @submit="cotizar">
-            <div class="chat-nombre q-mb-sm">Enviar un precio</div>
+          <q-expansion-item v-if="esMago && abierta" class="caja-cotizar q-mt-sm" icon="request_quote" label="Enviar un precio">
+          <q-form class="q-pa-sm" @submit="cotizar">
             <div class="row q-col-gutter-sm">
               <q-input v-model.number="monto" class="col-12 col-sm-3" outlined bg-color="white" type="number" min="1" step="0.01" prefix="$" label="Monto" />
               <q-input v-model="incluye" class="col-12 col-sm" outlined bg-color="white" maxlength="900" label="Qué incluye" />
               <div class="col-12 col-sm-auto"><q-btn type="submit" class="btn-cotizar full-width" unelevated no-caps icon="request_quote" label="Cotizar" /></div>
             </div>
           </q-form>
+          </q-expansion-item>
         </q-card-section>
       </q-card>
 
@@ -155,6 +160,8 @@ import {
   setDoc,
   updateDoc
 } from 'firebase/firestore'
+import { copyToClipboard, Notify } from 'quasar'
+import CobroMago from '@/components/CobroMago.vue'
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { avisarError, db, entrar, sesion } from '@/lib/firebase.js'
@@ -279,6 +286,24 @@ function cotizar() {
   monto.value = null
   incluye.value = ''
 }
+
+const cotizado = computed(
+  () => mensajes.value.findLast(m => m.monto && !m.texto.startsWith('Anticipo'))?.monto || 0
+)
+function mandar({ texto, monto }) {
+  addDoc(collection(referencia, 'mensajes'), {
+    texto: texto.slice(0, 1000),
+    ...(monto ? { monto } : {}),
+    autorId: sesion.usuario.uid,
+    creado: serverTimestamp()
+  }).catch(avisarError)
+}
+const cuenta = m =>
+  m.autorId === solicitud.value.magoId ? m.texto.match(/^Número de cuenta: (.+)$/m)?.[1] : ''
+const copiar = numero =>
+  copyToClipboard(numero)
+    .then(() => Notify.create('Número copiado'))
+    .catch(avisarError)
 
 function opinar() {
   if (!opinion.value.trim()) return

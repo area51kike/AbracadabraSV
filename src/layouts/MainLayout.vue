@@ -2,27 +2,12 @@
   <q-layout view="hHh lpR fff">
     <q-header class="barra">
       <q-toolbar class="wrap">
+        <q-btn v-if="$route.path !== '/'" flat round icon="arrow_back" aria-label="Volver" @click="volver" />
         <q-toolbar-title>
           <router-link to="/" class="marca"
             >♠ Abracadabra <span>SV</span></router-link
           >
         </q-toolbar-title>
-        <q-btn
-          flat
-          no-caps
-          icon="forum"
-          :label="$q.screen.gt.xs ? 'Mis chats' : undefined"
-          to="/solicitudes"
-          aria-label="Mis chats"
-        />
-        <q-btn
-          flat
-          no-caps
-          icon="auto_fix_high"
-          :label="$q.screen.gt.xs ? 'Soy mago' : undefined"
-          to="/soy-mago"
-          aria-label="Soy mago"
-        />
         <q-btn
           v-if="sesion.admin"
           flat
@@ -50,6 +35,13 @@
         />
       </q-toolbar>
     </q-header>
+    <q-footer class="menu-abajo">
+      <q-tabs no-caps indicator-color="amber">
+        <q-route-tab to="/" exact icon="auto_fix_high" label="Magos" />
+        <q-route-tab to="/solicitudes" icon="forum" label="Mis chats" />
+        <q-route-tab to="/soy-mago" icon="person" label="Soy mago" />
+      </q-tabs>
+    </q-footer>
     <q-page-container>
       <router-view :key="$route.path" />
     </q-page-container>
@@ -57,5 +49,9 @@
 </template>
 
 <script setup>
+import { useRouter } from 'vue-router'
 import { entrar, salir, sesion } from '@/lib/firebase.js'
+
+const router = useRouter()
+const volver = () => (window.history.state?.back ? router.back() : router.push('/'))
 </script>

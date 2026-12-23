@@ -37,6 +37,14 @@ service cloud.firestore {
         || (admin() && cambia(['aprobado']));
     }
 
+    // Datos de cobro: solo el propio mago; el cliente los recibe en su chat
+    match /cobro/{uid} {
+      allow read: if soy(uid);
+      allow write: if soy(uid)
+        && request.resource.data.keys().hasOnly(['banco','tipo','numero','titular','anticipos','botones'])
+        && request.resource.data.botones is list && request.resource.data.botones.size() <= 6;
+    }
+
     match /contrataciones/{id} {
       function participa(d) { return soy(d.clienteId) || soy(d.magoId); }
       allow read: if admin() || (resource != null && participa(resource.data));

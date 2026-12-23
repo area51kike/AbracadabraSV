@@ -82,7 +82,7 @@
           <div
             v-for="(url, i) in form.galeria"
             :key="url"
-            class="col-4 col-sm-3"
+            class="col-6 col-sm-3"
           >
             <img
               :src="url"
@@ -91,10 +91,10 @@
             />
             <q-badge v-if="form.foto === url" color="amber" text-color="black">Portada actual</q-badge>
             <q-btn v-else unelevated no-caps dense color="primary" class="full-width" label="Poner de portada" @click="confirmarPortada(url)" />
-            <q-btn flat no-caps dense class="full-width" icon="edit" label="Editar" :disable="subiendo" @click="editarUrl(url)" />
-            <q-btn flat no-caps dense class="full-width" color="negative" icon="delete" label="Quitar" @click="confirmarQuitar(i)" />
-            <div class="row justify-between">
+            <div class="row justify-between no-wrap">
               <q-btn flat round dense icon="chevron_left" aria-label="Mover antes" :disable="i === 0" @click="mover(i, -1)" />
+              <q-btn flat round dense icon="edit" aria-label="Editar foto" :disable="subiendo" @click="editarUrl(url)" />
+              <q-btn flat round dense color="negative" icon="delete" aria-label="Quitar foto" @click="confirmarQuitar(i)" />
               <q-btn flat round dense icon="chevron_right" aria-label="Mover después" :disable="i === form.galeria.length - 1" @click="mover(i, 1)" />
             </div>
           </div>
@@ -130,14 +130,18 @@
           </div>
         </q-card>
 
+        <div class="barra-guardar">
         <q-btn
           type="submit"
           color="primary"
           no-caps
-          label="Guardar"
+          label="Guardar cambios"
+          class="full-width"
+          size="lg"
           :loading="guardando"
           :disable="subiendo"
         />
+        </div>
       </q-form>
 
       <q-expansion-item
