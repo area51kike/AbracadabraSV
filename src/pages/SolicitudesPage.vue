@@ -12,6 +12,11 @@
     <template v-else>
       <section v-for="grupo in grupos" :key="grupo.campo">
         <h2 class="text-h6">{{ grupo.titulo }}</h2>
+        <p v-if="grupo.campo === 'magoId' && grupo.items.length">
+          {{ grupo.items.length }} solicitudes,
+          {{ grupo.items.filter(s => s.estado === 'aceptada').length }} por realizar y
+          {{ grupo.items.filter(s => s.estado === 'realizada').length }} shows hechos.
+        </p>
         <p v-if="!grupo.items.length" class="text-grey-7">Nada por ahora.</p>
         <q-list v-else bordered separator class="bg-white rounded-borders">
           <q-item

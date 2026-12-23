@@ -1,18 +1,18 @@
+const pagina = (path, component) => ({ path, component })
+
 const routes = [
   {
     path: '/',
     component: () => import('@/layouts/MainLayout.vue'),
-    children: [{ path: '', component: () => import('@/pages/IndexPage.vue') }]
+    children: [
+      pagina('', () => import('@/pages/IndexPage.vue')),
+      pagina('mago/:id', () => import('@/pages/MagoPage.vue')),
+      pagina('soy-mago', () => import('@/pages/MiPerfilPage.vue')),
+      pagina('solicitudes', () => import('@/pages/SolicitudesPage.vue')),
+      pagina('solicitud/:id', () => import('@/pages/SolicitudPage.vue')),
+      pagina('admin', () => import('@/pages/AdminPage.vue'))
+    ]
   },
-  // Zona aparte para magos
-  {
-    path: '/soy-mago',
-    component: () => import('@/layouts/MagoLayout.vue'),
-    children: [{ path: '', component: () => import('@/pages/JoinPage.vue') }]
-  },
-
-  // Always leave this as last one,
-  // but you can also remove it
   {
     path: '/:catchAll(.*)*',
     component: () => import('@/pages/ErrorNotFound.vue')

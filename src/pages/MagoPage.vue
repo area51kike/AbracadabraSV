@@ -1,25 +1,47 @@
 <template>
-  <q-page padding class="contenedor">
+  <q-page padding class="wrap q-pa-md">
+    <q-btn flat no-caps icon="arrow_back" label="Volver a los magos" to="/" class="q-mb-sm no-print" />
     <div v-if="cargando" class="text-center"><q-spinner size="40px" /></div>
     <p v-else-if="!mago">No encontramos este perfil.</p>
 
     <template v-else>
-      <div class="row q-col-gutter-lg">
-        <div v-if="mago.foto" class="col-12 col-sm-4">
+      <div class="perfil-cabeza row q-col-gutter-lg items-center">
+        <div v-if="mago.foto" class="col-12 col-md-5">
           <img
             :src="mago.foto"
             :alt="mago.nombre"
-            class="full-width rounded-borders"
+            class="perfil-foto"
           />
         </div>
         <div class="col">
-          <h1 class="text-h4 q-my-none">{{ mago.nombre }}</h1>
+          <h1 class="q-my-none">{{ mago.nombre }}</h1>
           <div class="text-grey-7">{{ mago.ciudad }}</div>
+          <div v-if="promedio" class="row items-center q-gutter-x-sm">
+            <q-rating :model-value="promedio" readonly color="amber" icon-half="star_half" />
+            <span>{{ promedio.toFixed(1) }} ({{ testimonios.filter(t => t.estrellas).length }})</span>
+          </div>
+          <div class="q-mt-sm q-gutter-sm no-print">
+            <q-btn outline no-caps color="primary" :icon="favorito ? 'favorite' : 'favorite_border'" :label="favorito ? 'En favoritos' : 'Guardar favorito'" @click="alternar" />
+            <q-btn outline no-caps color="primary" icon="picture_as_pdf" label="Dossier en PDF" @click="imprimir" />
+          </div>
           <p class="q-mt-md" style="white-space: pre-line">{{
             mago.descripcion
           }}</p>
         </div>
       </div>
+
+      <div class="row q-col-gutter-md q-mt-md no-print">
+        <div v-for="b in bloques" :key="b.titulo" class="col-12 col-md-4">
+          <div class="bloque">
+            <q-icon :name="b.icono" size="34px" color="primary" />
+            <h3>{{ b.titulo }}</h3>
+            <p>{{ b.texto }}</p>
+          </div>
+        </div>
+      </div>
+      <q-banner v-if="mago.sinCuenta" rounded class="bg-amber-2 q-mt-md no-print">
+        {{ mago.nombre }} todavía no activa su chat en la app. Guárdalo en favoritos para contactarlo cuando lo haga.
+      </q-banner>
 
       <template v-if="mago.galeria?.length">
         <h2 class="text-h5">Galería</h2>
@@ -59,12 +81,14 @@
           class="q-mb-sm"
         >
           <q-card-section>
+            <q-rating v-if="t.estrellas" :model-value="t.estrellas" readonly color="amber" />
             <div>{{ t.texto }}</div>
             <div class="text-caption text-grey-7">{{ t.clienteNombre }}</div>
           </q-card-section>
         </q-card>
       </template>
 
+      <div v-if="!mago.sinCuenta" class="no-print">
       <h2 class="text-h5">Contratar</h2>
       <q-btn
         v-if="!sesion.usuario"
@@ -106,6 +130,7 @@
           :loading="enviando"
         />
       </q-form>
+      </div>
     </template>
   </q-page>
 </template>
@@ -131,6 +156,7 @@ import {
   lista,
   sesion
 } from '@/lib/firebase.js'
+import { guardarFavoritos, leerFavoritos } from '@/utils/favoritos.js'
 
 const { params } = useRoute()
 const router = useRouter()
@@ -148,6 +174,24 @@ const videos = computed(() =>
     )
     .filter(Boolean)
 )
+
+const promedio = computed(() => {
+  const notas = testimonios.value.map(t => t.estrellas).filter(Boolean)
+  return notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : 0
+})
+const favorito = ref(leerFavoritos().includes(params.id))
+function alternar() {
+  favorito.value = !favorito.value
+  const resto = leerFavoritos().filter(id => id !== params.id)
+  guardarFavoritos(favorito.value ? [...resto, params.id] : resto)
+}
+const imprimir = () => window.print()
+
+const bloques = [
+  { icono: 'event', titulo: 'Cuenta tu evento', texto: 'Fecha, lugar, edades y número de invitados. Con eso el mago prepara el show ideal.' },
+  { icono: 'forum', titulo: 'Conversen los detalles', texto: 'Acuerden duración, horario y lo que se necesita en el lugar.' },
+  { icono: 'auto_awesome', titulo: 'Recibe tu cotización', texto: 'Cada show es distinto, por eso el precio se conversa directamente en el chat.' }
+]
 
 async function cargar() {
   const snap = await getDoc(doc(db, 'magos', params.id))

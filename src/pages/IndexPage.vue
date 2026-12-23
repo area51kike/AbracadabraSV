@@ -1,181 +1,80 @@
 <template>
-  <q-page>
-    <section class="hero">
-      <div class="wrap hero-grid">
-        <div>
-          <h1>Contrata un mago para tu evento</h1>
-          <p class="lead">
-            Cuéntanos qué vas a celebrar y te contactamos para cotizar. Magos en
-            El Salvador para cumpleaños, bodas, empresas y colegios.
-          </p>
-        </div>
+  <q-page class="wrap q-pa-md">
+    <header class="portada">
+      <h1>Elige tu mago</h1>
+      <q-select v-model="ciudad" outlined rounded clearable bg-color="white" label="¿Dónde es tu evento?"
+        :options="departments" class="filtro" @update:model-value="cargar(true)" />
+      <q-toggle v-model="soloFavoritos" label="Mis favoritos cargados" />
+    </header>
 
-        <q-card id="contratar" flat class="panel">
-          <h2 class="panel-title">Solicita tu show</h2>
-          <q-form ref="formRef" class="q-gutter-y-sm" @submit="submit">
-            <q-input
-              v-model.trim="form.name"
-              outlined
-              label="Tu nombre"
-              :rules="required"
-            />
-            <q-input
-              v-model.trim="form.phone"
-              outlined
-              type="tel"
-              label="Teléfono o WhatsApp"
-              :rules="phoneRules"
-            />
-            <q-select
-              v-model="form.type"
-              outlined
-              label="Tipo de evento"
-              :options="eventTypes"
-              :rules="required"
-            />
-            <div class="row q-col-gutter-sm">
-              <q-input
-                v-model="form.date"
-                class="col-12 col-sm-6"
-                outlined
-                type="date"
-                stack-label
-                label="Fecha"
-                :rules="required"
-              />
-              <q-select
-                v-model="form.place"
-                class="col-12 col-sm-6"
-                outlined
-                label="Departamento"
-                :options="departments"
-                :rules="required"
-              />
-            </div>
-            <q-input
-              v-model.trim="form.notes"
-              outlined
-              autogrow
-              label="Detalles (opcional)"
-            />
-            <q-btn
-              type="submit"
-              unelevated
-              rounded
-              no-caps
-              color="primary"
-              size="lg"
-              class="full-width"
-              label="Enviar solicitud por WhatsApp"
-            />
-            <q-banner v-if="notice" rounded class="bg-orange-1 q-mt-sm">{{
-              notice
-            }}</q-banner>
-          </q-form>
-        </q-card>
-      </div>
-    </section>
-
-    <section class="section wrap">
-      <h2>Así de fácil</h2>
-      <div class="row q-col-gutter-lg">
-        <div
-          v-for="(step, i) in steps"
-          :key="step.title"
-          class="col-12 col-md-4"
-        >
-          <div class="step-number">{{ i + 1 }}</div>
-          <h3>{{ step.title }}</h3>
-          <p>{{ step.text }}</p>
+    <div class="naipes">
+      <router-link v-for="(m, i) in visibles" :key="m.id" :to="`/mago/${m.id}`" class="naipe">
+        <span class="palo" :class="{ rojo: i % 2 }">{{ '♠♥♣♦'[i % 4] }}</span>
+        <img v-if="m.foto" :src="m.foto" :alt="m.nombre" loading="lazy" />
+        <div v-else class="sin-foto">🎩</div>
+        <div class="datos">
+          <h2>{{ m.nombre }}</h2>
+        <p>📍 {{ m.ciudad }}</p>
+          <p class="resumen">{{ m.descripcion }}</p>
+          <strong>Ver perfil</strong>
         </div>
-      </div>
-    </section>
+      </router-link>
+    </div>
 
-    <section v-if="gallery.length" class="section wrap">
-      <h2>Galería</h2>
-      <div class="row q-col-gutter-md">
-        <div v-for="photo in gallery" :key="photo.src" class="col-6 col-md-4">
-          <q-img
-            :src="photo.src"
-            :alt="photo.alt"
-            :ratio="1"
-            class="rounded-borders"
-          />
-        </div>
-      </div>
-    </section>
-
-    <section v-if="testimonials.length" class="section wrap">
-      <h2>Lo que dicen los clientes</h2>
-      <div class="row q-col-gutter-md">
-        <div
-          v-for="t in testimonials"
-          :key="t.name + t.event"
-          class="col-12 col-md-4"
-        >
-          <q-card flat class="panel">
-            <p>{{ t.text }}</p>
-            <strong>{{ t.name }}</strong>
-            <div class="text-grey-7">{{ t.event }}</div>
-          </q-card>
-        </div>
-      </div>
-    </section>
+    <div class="text-center q-my-lg">
+      <q-spinner v-if="cargando" size="40px" color="primary" />
+      <template v-else-if="!magos.length">
+        <p>Aún no hay magos publicados {{ ciudad ? `en ${ciudad}` : '' }}.</p>
+        <q-btn outline rounded no-caps color="primary" label="Soy mago, quiero aparecer" to="/soy-mago" />
+      </template>
+      <q-btn v-else-if="hayMas" outline rounded no-caps color="primary" label="Ver más magos" @click="cargar()" />
+    </div>
   </q-page>
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
-import {
-  eventTypes,
-  departments,
-  gallery,
-  testimonials
-} from '@/data/content.js'
-import { sendToWhatsApp } from '@/utils/whatsapp.js'
+import { collection, getDocs, limit, query, startAfter, where } from 'firebase/firestore'
+import { computed, ref } from 'vue'
+import { departments } from '@/data/content.js'
+import { avisarError, configurado, db } from '@/lib/firebase.js'
+import { leerFavoritos } from '@/utils/favoritos.js'
 
-const steps = [
-  {
-    title: 'Envías tu solicitud',
-    text: 'Fecha, lugar y tipo de evento. Toma un minuto.'
-  },
-  {
-    title: 'Te contactamos',
-    text: 'Hablamos de lo que quieres y cotizamos tu show.'
-  },
-  {
-    title: 'Disfrutas la magia',
-    text: 'El mago llega a tu evento y tú solo disfrutas.'
-  }
-]
-
-const formRef = ref(null)
-const notice = ref('')
-const form = reactive({
-  name: '',
-  phone: '',
-  type: null,
-  date: '',
-  place: null,
-  notes: ''
+const POR_PAGINA = 24
+const magos = ref([])
+const ciudad = ref(null)
+const cargando = ref(false)
+const hayMas = ref(false)
+const soloFavoritos = ref(false)
+const visibles = computed(() => {
+  if (!soloFavoritos.value) return magos.value
+  const ids = leerFavoritos()
+  return magos.value.filter(m => ids.includes(m.id))
 })
+let ultimo = null
+let turno = 0
 
-const required = [v => !!v || 'Este campo es obligatorio']
-const phoneRules = [
-  v => (v || '').replace(/\D/g, '').length >= 8 || 'Escribe al menos 8 dígitos'
-]
-
-function submit() {
-  const sent = sendToWhatsApp('Solicitud de show', {
-    Nombre: form.name,
-    Teléfono: form.phone,
-    Evento: form.type,
-    Fecha: form.date,
-    Departamento: form.place,
-    Detalles: form.notes
-  })
-  notice.value = sent
-    ? ''
-    : 'El envío aún no está activo: falta configurar el número de WhatsApp.'
+async function cargar(reiniciar) {
+  if (!configurado) return
+  const mio = ++turno
+  if (reiniciar) {
+    magos.value = []
+    ultimo = null
+  }
+  cargando.value = true
+  const filtros = [where('aprobado', '==', true)]
+  if (ciudad.value) filtros.push(where('ciudad', '==', ciudad.value))
+  if (ultimo) filtros.push(startAfter(ultimo))
+  try {
+    const snap = await getDocs(query(collection(db, 'magos'), ...filtros, limit(POR_PAGINA)))
+    if (mio !== turno) return
+    magos.value.push(...snap.docs.map(d => ({ id: d.id, ...d.data() })))
+    ultimo = snap.docs.at(-1) || ultimo
+    hayMas.value = snap.size === POR_PAGINA
+  } catch (error) {
+    avisarError(error)
+  } finally {
+    if (mio === turno) cargando.value = false
+  }
 }
+cargar()
 </script>

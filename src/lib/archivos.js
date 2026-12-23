@@ -1,7 +1,7 @@
 import { auth } from './firebase.js'
 
-export async function subirImagen(archivo) {
-  const respuesta = await fetch(`${import.meta.env.QCLI_UPLOAD_URL}/subir`, {
+export async function subirImagen(archivo, carpeta) {
+  const respuesta = await fetch(`${import.meta.env.QCLI_UPLOAD_URL}/subir?carpeta=${carpeta}`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${await auth.currentUser.getIdToken()}`,

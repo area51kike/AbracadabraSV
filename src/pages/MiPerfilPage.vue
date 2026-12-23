@@ -30,11 +30,11 @@
           maxlength="60"
           :rules="[requerido]"
         />
-        <q-input
+        <q-select
           v-model="form.ciudad"
           outlined
-          label="Ciudad"
-          maxlength="60"
+          label="Departamento"
+          :options="departments"
           :rules="[requerido]"
         />
         <q-input
@@ -134,6 +134,7 @@ import {
 } from 'firebase/firestore'
 import { Notify } from 'quasar'
 import { reactive, ref, watch } from 'vue'
+import { departments } from '@/data/content.js'
 import { subirImagen } from '@/lib/archivos.js'
 import { avisarError, db, entrar, sesion } from '@/lib/firebase.js'
 
@@ -170,7 +171,7 @@ watch(
   { immediate: true }
 )
 
-async function subir(archivo, guardarUrl) {
+async function subir(archivo, carpeta, guardarUrl) {
   if (!archivo) return
   if (!existe.value) {
     Notify.create('Primero guarda tu perfil; después sube fotos.')
@@ -178,7 +179,7 @@ async function subir(archivo, guardarUrl) {
   }
   subiendo.value = true
   try {
-    guardarUrl(await subirImagen(archivo))
+    guardarUrl(await subirImagen(archivo, carpeta))
     Notify.create('Foto subida. Pulsa Guardar.')
   } catch (error) {
     avisarError(error)
@@ -187,9 +188,9 @@ async function subir(archivo, guardarUrl) {
   }
 }
 
-const subirFoto = archivo => subir(archivo, url => (form.foto = url))
+const subirFoto = archivo => subir(archivo, 'perfil', url => (form.foto = url))
 const subirGaleria = archivo => {
-  if (form.galeria.length < 12) subir(archivo, url => form.galeria.push(url))
+  if (form.galeria.length < 12) subir(archivo, 'galeria', url => form.galeria.push(url))
 }
 
 async function guardar() {

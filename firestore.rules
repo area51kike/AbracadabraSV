@@ -51,13 +51,15 @@ service cloud.firestore {
       allow update: if participa(resource.data) && cambia(['estado']) && (
            (resource.data.estado in ['solicitada','aceptada'] && request.resource.data.estado == 'cancelada')
         || (soy(resource.data.magoId) && resource.data.estado == 'solicitada' && request.resource.data.estado == 'aceptada')
-        || (soy(resource.data.magoId) && resource.data.estado == 'aceptada' && request.resource.data.estado == 'realizada'));
+        || (resource.data.estado == 'aceptada' && request.resource.data.estado == 'realizada'));
 
       match /mensajes/{mensaje} {
         function solicitud() { return get(/databases/$(database)/documents/contrataciones/$(id)).data; }
         allow read: if participa(solicitud());
         allow create: if participa(solicitud())
-          && request.resource.data.keys().hasOnly(['texto','autorId','creado'])
+          && request.resource.data.keys().hasOnly(['texto','autorId','creado','monto'])
+          && (!('monto' in request.resource.data) || (soy(solicitud().magoId)
+            && request.resource.data.monto is number && request.resource.data.monto > 0))
           && soy(request.resource.data.autorId)
           && texto(request.resource.data.texto, 1000)
           && request.resource.data.creado == request.time;
@@ -68,7 +70,9 @@ service cloud.firestore {
       function solicitud() { return get(/databases/$(database)/documents/contrataciones/$(id)).data; }
       allow read: if resource == null || resource.data.aprobado == true || soy(resource.data.clienteId) || admin();
       allow create: if soy(request.resource.data.clienteId)
-        && request.resource.data.keys().hasOnly(['magoId','clienteId','clienteNombre','texto','aprobado','creado'])
+        && request.resource.data.keys().hasOnly(['magoId','clienteId','clienteNombre','texto','estrellas','aprobado','creado'])
+        && request.resource.data.estrellas is int
+        && request.resource.data.estrellas >= 1 && request.resource.data.estrellas <= 5
         && solicitud().clienteId == request.auth.uid
         && solicitud().magoId == request.resource.data.magoId
         && solicitud().clienteNombre == request.resource.data.clienteNombre

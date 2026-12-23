@@ -4,7 +4,15 @@
     <p v-if="!sesion.admin">No tienes acceso.</p>
 
     <template v-else>
-      <h2 class="text-h6">Contrataciones</h2>
+      <h2 class="text-h6">Shows logrados con la app: {{ ranking.reduce((t, r) => t + r.total, 0) }}</h2>
+      <q-list v-if="ranking.length" bordered separator class="bg-white q-mb-md">
+        <q-item v-for="r in ranking" :key="r.id">
+          <q-item-section>{{ r.nombre }}</q-item-section>
+          <q-item-section side>{{ r.total }}</q-item-section>
+        </q-item>
+      </q-list>
+
+      <h2 class="text-h6">Todas las solicitudes</h2>
       <q-table
         flat
         bordered
@@ -54,12 +62,21 @@
 
 <script setup>
 import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore'
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { avisarError, db, lista, sesion } from '@/lib/firebase.js'
 
 const contrataciones = ref([])
 const magos = ref([])
 const testimonios = ref([])
+const ranking = computed(() => {
+  const porMago = {}
+  for (const c of contrataciones.value) {
+    if (c.estado !== 'realizada') continue
+    porMago[c.magoId] ??= { id: c.magoId, nombre: c.magoNombre, total: 0 }
+    porMago[c.magoId].total++
+  }
+  return Object.values(porMago).sort((a, b) => b.total - a.total)
+})
 const columnas = [
   ['fechaEvento', 'Fecha'],
   ['clienteNombre', 'Cliente'],

@@ -67,7 +67,8 @@ export default {
     const datos = await request.arrayBuffer()
     if (datos.byteLength > MAXIMO) return responder('Máximo 5 MB', 413)
 
-    const clave = `${uid}/${crypto.randomUUID()}.${TIPOS[tipo]}`
+    const carpeta = url.searchParams.get('carpeta') === 'perfil' ? 'perfil' : 'galeria'
+    const clave = `magos/${uid}/${carpeta}/${crypto.randomUUID()}.${TIPOS[tipo]}`
     await env.ARCHIVOS.put(clave, datos, {
       httpMetadata: { contentType: tipo }
     })

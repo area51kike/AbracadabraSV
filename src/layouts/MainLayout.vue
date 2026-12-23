@@ -1,52 +1,23 @@
 <template>
   <q-layout view="hHh lpR fff">
-    <q-header class="site-header">
+    <q-header class="barra">
       <q-toolbar class="wrap">
         <q-toolbar-title>
-          <router-link to="/" class="brand"
-            >Abracadabra <span>SV</span></router-link
-          >
+          <router-link to="/" class="marca">♠ Abracadabra <span>SV</span></router-link>
         </q-toolbar-title>
-        <q-btn
-          unelevated
-          rounded
-          no-caps
-          color="primary"
-          label="Contratar"
-          @click="goToForm"
-        />
+        <q-btn flat round icon="forum" to="/solicitudes" aria-label="Mis chats" />
+        <q-btn flat round icon="auto_fix_high" to="/soy-mago" aria-label="Soy mago" />
+        <q-btn v-if="sesion.admin" flat round icon="bar_chart" to="/admin" aria-label="Administración" />
+        <q-btn v-if="!sesion.usuario" unelevated rounded no-caps color="primary" label="Entrar" @click="entrar" />
+        <q-btn v-else flat round icon="logout" aria-label="Salir" @click="salir" />
       </q-toolbar>
     </q-header>
-
     <q-page-container>
-      <router-view />
+      <router-view :key="$route.path" />
     </q-page-container>
-
-    <footer class="site-footer">
-      <div class="wrap row justify-between q-col-gutter-md">
-        <div>© {{ year }} Abracadabra SV · El Salvador</div>
-        <div
-          ><router-link to="/soy-mago">¿Eres mago? Únete aquí</router-link></div
-        >
-      </div>
-    </footer>
   </q-layout>
 </template>
 
 <script setup>
-import { useRouter } from 'vue-router'
-
-const router = useRouter()
-const year = new Date().getFullYear()
-
-async function goToForm() {
-  await router.push('/')
-  setTimeout(
-    () =>
-      document
-        .getElementById('contratar')
-        ?.scrollIntoView({ behavior: 'smooth' }),
-    50
-  )
-}
+import { entrar, salir, sesion } from '@/lib/firebase.js'
 </script>

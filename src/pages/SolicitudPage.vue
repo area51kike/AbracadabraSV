@@ -34,6 +34,13 @@
           />
         </template>
         <q-btn
+          v-if="!esMago && solicitud.estado === 'aceptada'"
+          color="positive"
+          no-caps
+          label="El show ya se realizó"
+          @click="cambiar('realizada')"
+        />
+        <q-btn
           v-if="abierta"
           outline
           color="negative"
@@ -43,6 +50,16 @@
         />
       </div>
 
+      <q-expansion-item v-if="!esMago" class="bg-white q-mb-md" label="Consejos para que tu show salga genial">
+        <ul class="q-pr-md">
+          <li>Di las edades y cuántas personas asistirán.</li>
+          <li>Aparta un espacio donde el público quede de frente, sin paso a sus espaldas.</li>
+          <li>Programa el show antes o después de la comida, no durante.</li>
+          <li>Avisa si es al aire libre y si hay electricidad.</li>
+          <li>Confirma la dirección y la hora de llegada unos días antes.</li>
+        </ul>
+      </q-expansion-item>
+
       <q-card flat bordered>
         <q-card-section>
           <p v-if="!mensajes.length" class="text-grey-7"
@@ -51,7 +68,7 @@
           <q-chat-message
             v-for="m in mensajes"
             :key="m.id"
-            :text="[m.texto]"
+            :text="[m.monto ? `💰 Cotización: $${m.monto}. ${m.texto}` : m.texto]"
             :sent="m.autorId === sesion.usuario.uid"
             :bg-color="
               m.autorId === sesion.usuario.uid ? 'deep-purple-1' : 'grey-3'
@@ -59,6 +76,14 @@
           />
         </q-card-section>
         <q-card-section>
+          <div class="q-gutter-xs q-mb-sm">
+            <q-chip v-for="a in atajos" :key="a" clickable @click="texto = a">{{ a }}</q-chip>
+          </div>
+          <q-form v-if="esMago && abierta" class="row q-col-gutter-sm q-mb-sm" @submit="cotizar">
+            <q-input v-model.number="monto" class="col-4" outlined dense type="number" min="1" step="0.01" prefix="$" label="Monto" />
+            <q-input v-model="incluye" class="col" outlined dense maxlength="900" label="Qué incluye" />
+            <div class="col-auto"><q-btn type="submit" outline color="primary" no-caps label="Cotizar" /></div>
+          </q-form>
           <q-form @submit="enviar">
             <q-input
               v-model="texto"
@@ -88,6 +113,7 @@
             : 'Enviado, pendiente de revisión.'
         }}</p>
         <q-form v-else @submit="opinar">
+          <q-rating v-model="estrellas" size="2em" color="amber" />
           <q-input
             v-model="opinion"
             outlined
@@ -131,6 +157,14 @@ const mensajes = ref([])
 const testimonio = ref(null)
 const texto = ref('')
 const opinion = ref('')
+const estrellas = ref(5)
+const monto = ref(null)
+const incluye = ref('')
+const atajos = computed(() =>
+  esMago.value
+    ? ['¡Hola! Gracias por escribirme ✨', '¿Qué edades y cuántas personas habrá?', '¿A qué hora y en qué dirección exacta?', '¿Habrá espacio techado y electricidad?']
+    : ['¿Cuánto dura el show?', '¿Qué necesitas en el lugar?', '¿Tienes libre esa fecha?']
+)
 const esMago = computed(() => solicitud.value?.magoId === sesion.usuario?.uid)
 const abierta = computed(() =>
   ['solicitada', 'aceptada'].includes(solicitud.value?.estado)
@@ -177,6 +211,18 @@ function enviar() {
   }).catch(avisarError)
 }
 
+function cotizar() {
+  if (!(monto.value > 0) || !incluye.value.trim()) return
+  addDoc(collection(referencia, 'mensajes'), {
+    texto: incluye.value.trim(),
+    monto: monto.value,
+    autorId: sesion.usuario.uid,
+    creado: serverTimestamp()
+  }).catch(avisarError)
+  monto.value = null
+  incluye.value = ''
+}
+
 function opinar() {
   if (!opinion.value.trim()) return
   setDoc(doc(db, 'testimonios', params.id), {
@@ -184,6 +230,7 @@ function opinar() {
     clienteId: sesion.usuario.uid,
     clienteNombre: solicitud.value.clienteNombre,
     texto: opinion.value.trim(),
+    estrellas: estrellas.value,
     aprobado: false,
     creado: serverTimestamp()
   }).catch(avisarError)
