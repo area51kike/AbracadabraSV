@@ -7,7 +7,7 @@ async function abrir(archivo) {
   } catch {
     // Fotos HEIC/HEIF (iPhone) que el navegador no sabe abrir
     try {
-      const { heicTo } = await import('heic-to')
+      const { heicTo } = await import('heic-to/csp')
       const jpg = await heicTo({ blob: archivo, type: 'image/jpeg', quality: 0.95 })
       return await createImageBitmap(jpg)
     } catch {
