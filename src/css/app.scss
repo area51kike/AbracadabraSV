@@ -210,20 +210,66 @@ h2 {
     padding: 14px;
   }
 }
+.solo-print {
+  display: none;
+}
 @media print {
+  /* Sin margen de hoja, el navegador no imprime fecha, título ni enlace */
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   .barra,
+  .menu-abajo,
   .no-print {
     display: none !important;
+  }
+  .solo-print {
+    display: block;
   }
   .q-page-container {
     padding: 0 !important;
   }
+  .q-page {
+    min-height: 0 !important;
+    padding: 10mm 12mm !important;
+  }
+  .marca-dossier {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 800;
+    text-align: right;
+    margin-bottom: 6px;
+  }
   .perfil {
+    grid-template-columns: 220px 1fr;
     background: #fff;
     color: #000;
+    padding: 16px 0 0;
   }
   .perfil h1 {
     color: #000;
+    margin-top: 0;
+  }
+  .bio {
+    line-height: 1.5;
+    margin: 10px 0 0;
+  }
+  .galeria .foto {
+    aspect-ratio: 4 / 3;
+  }
+  /* Para que quepa en una hoja: 9 fotos, o 6 si hay testimonios (máximo 2) */
+  .galeria > :nth-child(n + 10),
+  .q-page:has(.testimonio) .galeria > :nth-child(n + 7),
+  .testimonio ~ .testimonio ~ .testimonio {
+    display: none;
+  }
+  .foto,
+  .testimonio {
+    break-inside: avoid;
   }
 }
 

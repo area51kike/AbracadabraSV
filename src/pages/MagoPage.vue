@@ -12,9 +12,10 @@
     <p v-else-if="!mago">No encontramos este perfil.</p>
 
     <template v-else>
-      <q-banner v-if="vistaPrevia" rounded class="bg-orange-1 q-mb-md">
+      <q-banner v-if="vistaPrevia" rounded class="bg-orange-1 q-mb-md no-print">
         Vista previa de cambios en revisión. El público todavía no los ve.
       </q-banner>
+      <div class="solo-print marca-dossier">♠ Abracadabra SV</div>
       <section class="perfil" :style="{ borderTop: `8px solid ${mago.color || '#5b2bd9'}` }">
         <img
           v-if="mago.foto"
@@ -76,7 +77,7 @@
 
       <template v-if="mago.galeria?.length">
         <h2>Galería</h2>
-        <div class="row q-col-gutter-sm">
+        <div class="row q-col-gutter-sm galeria">
           <div v-for="url in mago.galeria" :key="url" class="col-6 col-sm-4">
             <img
               :src="url"
@@ -88,8 +89,8 @@
       </template>
 
       <template v-if="videos.length">
-        <h2>Videos</h2>
-        <div class="row q-col-gutter-md">
+        <h2 class="no-print">Videos</h2>
+        <div class="row q-col-gutter-md no-print">
           <div v-for="id in videos" :key="id" class="col-12 col-sm-6">
             <iframe
               class="video"
@@ -109,7 +110,7 @@
           :key="t.id"
           flat
           bordered
-          class="q-mb-sm"
+          class="q-mb-sm testimonio"
         >
           <q-card-section>
             <q-rating
@@ -236,7 +237,13 @@ function alternar() {
   const resto = leerFavoritos().filter(id => id !== params.id)
   guardarFavoritos(favorito.value ? [...resto, params.id] : resto)
 }
-const imprimir = () => window.print()
+// El título de la pestaña es el nombre que propone el PDF
+function imprimir() {
+  const titulo = document.title
+  document.title = `Dossier - ${mago.value.nombre}`
+  window.addEventListener('afterprint', () => (document.title = titulo), { once: true })
+  window.print()
+}
 
 const bloques = [
   {
