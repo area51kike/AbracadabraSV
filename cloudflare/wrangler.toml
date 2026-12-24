@@ -5,7 +5,7 @@ compatibility_date = "2026-12-01"
 [vars]
 FIREBASE_PROJECT_ID = "abracadabrasv-5fe8e"
 # Dominios permitidos, separados por coma
-ORIGENES = "http://localhost:9000,http://localhost:9001,https://tu-sitio.onrender.com"
+ORIGENES = "http://localhost:9000,http://localhost:9001,https://abracadabrasv.onrender.com"
 
 [[r2_buckets]]
 binding = "ARCHIVOS"

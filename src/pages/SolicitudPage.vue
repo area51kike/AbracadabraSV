@@ -13,7 +13,7 @@
       <h1 class="titulo"
         >{{ solicitud.magoNombre }} y {{ solicitud.clienteNombre }}</h1
       >
-      <div class="dato">{{ solicitud.fechaEvento }} · {{ solicitud.lugar }}</div>
+      <div class="dato">{{ solicitud.fechaEvento }} {{ hora12(solicitud.horaEvento) }} · {{ solicitud.lugar }}</div>
       <q-expansion-item dense label="Ver detalles de la solicitud"><p style="white-space: pre-line">{{ solicitud.detalle }}</p></q-expansion-item>
       <q-badge outline color="primary">{{ solicitud.estado }}</q-badge>
       </header>
@@ -165,6 +165,7 @@ import CobroMago from '@/components/CobroMago.vue'
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { avisarError, db, entrar, sesion } from '@/lib/firebase.js'
+import { hora12 } from '@/utils/hora.js'
 
 const { params } = useRoute()
 const referencia = doc(db, 'contrataciones', params.id)

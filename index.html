@@ -12,7 +12,7 @@
     />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https://*.workers.dev; frame-src https://*.firebaseapp.com https://www.youtube-nocookie.com; connect-src 'self' https://*.googleapis.com https://*.workers.dev<% if (ctx.dev) { %> ws://localhost:* ws://192.168.1.14:*; worker-src 'self' blob:<% } %>"
+      content="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.workers.dev; worker-src 'self' blob:; frame-src https://*.firebaseapp.com https://www.youtube-nocookie.com; connect-src 'self' https://*.googleapis.com https://*.workers.dev<% if (ctx.dev) { %> ws://localhost:* ws://192.168.1.14:*<% } %>"
     />
 
     <link

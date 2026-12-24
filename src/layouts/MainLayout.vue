@@ -1,8 +1,15 @@
 <template>
-  <q-layout view="hHh lpR fff">
+  <q-layout view="hHh lpR fFf">
     <q-header class="barra">
       <q-toolbar class="wrap">
-        <q-btn v-if="$route.path !== '/'" flat round icon="arrow_back" aria-label="Volver" @click="volver" />
+        <q-btn
+          v-if="$route.path !== '/'"
+          flat
+          round
+          icon="arrow_back"
+          aria-label="Volver"
+          @click="volver"
+        />
         <q-toolbar-title>
           <router-link to="/" class="marca"
             >♠ Abracadabra <span>SV</span></router-link
@@ -53,5 +60,6 @@ import { useRouter } from 'vue-router'
 import { entrar, salir, sesion } from '@/lib/firebase.js'
 
 const router = useRouter()
-const volver = () => (window.history.state?.back ? router.back() : router.push('/'))
+const volver = () =>
+  window.history.state?.back ? router.back() : router.push('/')
 </script>

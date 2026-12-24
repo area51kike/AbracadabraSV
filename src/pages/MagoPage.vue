@@ -133,14 +133,18 @@
         />
         <p v-else-if="sesion.usuario.uid === mago.id">Este es tu perfil.</p>
         <q-form v-else class="q-gutter-md" @submit="solicitar">
-          <q-input
-            v-model="form.fechaEvento"
+          <CalendarioEvento v-model="form.fechaEvento" />
+          <q-select
+            v-model="form.horaEvento"
             outlined
-            type="date"
-            stack-label
-            label="Fecha del evento"
-            :rules="[requerido]"
-          />
+            emit-value
+            map-options
+            label="Hora del show"
+            :options="horas"
+            :rules="[horaValida]"
+          >
+            <template #prepend><q-icon name="schedule" /></template>
+          </q-select>
           <q-input
             v-model="form.lugar"
             outlined
@@ -182,6 +186,7 @@ import {
 } from 'firebase/firestore'
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import CalendarioEvento from '@/components/CalendarioEvento.vue'
 import {
   avisarError,
   configurado,
@@ -190,6 +195,7 @@ import {
   lista,
   sesion
 } from '@/lib/firebase.js'
+import { HORAS, hora12 } from '@/utils/hora.js'
 import { guardarFavoritos, leerFavoritos } from '@/utils/favoritos.js'
 
 const { params } = useRoute()
@@ -198,8 +204,16 @@ const mago = ref(null)
 const testimonios = ref([])
 const cargando = ref(configurado)
 const enviando = ref(false)
-const form = reactive({ fechaEvento: '', lugar: '', detalle: '' })
+const form = reactive({ fechaEvento: '', horaEvento: '', lugar: '', detalle: '' })
 const requerido = v => Boolean(v?.trim()) || 'Campo obligatorio'
+// Si el show es hoy, solo se ofrecen las horas que aún no pasan
+const horas = computed(() =>
+  HORAS.filter(
+    h => new Date(`${form.fechaEvento || '9999-12-31'}T${h}`) > new Date()
+  ).map(h => ({ value: h, label: hora12(h) }))
+)
+const horaValida = v =>
+  horas.value.some(h => h.value === v) || 'Elige la hora del show'
 
 const videos = computed(() =>
   (mago.value?.videos || [])

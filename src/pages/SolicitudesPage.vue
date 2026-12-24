@@ -30,7 +30,7 @@
             <q-item-section>
               <q-item-label>{{ s[grupo.nombre] }}</q-item-label>
               <q-item-label caption
-                >{{ s.fechaEvento }} · {{ s.lugar }}</q-item-label
+                >{{ s.fechaEvento }} {{ hora12(s.horaEvento) }} · {{ s.lugar }}</q-item-label
               >
             </q-item-section>
             <q-item-section side
@@ -49,6 +49,7 @@
 import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { onUnmounted, reactive, watch } from 'vue'
 import { avisarError, db, entrar, lista, sesion } from '@/lib/firebase.js'
+import { hora12 } from '@/utils/hora.js'
 
 const grupos = reactive([
   {

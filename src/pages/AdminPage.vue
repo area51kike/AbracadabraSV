@@ -79,6 +79,7 @@ const ranking = computed(() => {
 })
 const columnas = [
   ['fechaEvento', 'Fecha'],
+  ['horaEvento', 'Hora'],
   ['clienteNombre', 'Cliente'],
   ['magoNombre', 'Mago'],
   ['lugar', 'Lugar'],

@@ -7,6 +7,10 @@ const LLAVES = createRemoteJWKSet(
 )
 const TIPOS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 const MAXIMO = 5 * 1024 * 1024
+// Cuántas fotos puede guardar cada mago y cuántas subir en 24 horas
+const TOTAL_SIN_APROBAR = 25
+const TOTAL_APROBADO = 100
+const POR_DIA = 30
 
 export default {
   async fetch(request, env) {
@@ -61,6 +65,15 @@ export default {
       { headers: { Authorization: `Bearer ${token}` } }
     )
     if (!perfil.ok) return responder('Primero crea tu perfil', 403)
+
+    const { fields } = await perfil.json()
+    const tope = fields?.aprobado?.booleanValue ? TOTAL_APROBADO : TOTAL_SIN_APROBAR
+    const { objects } = await env.ARCHIVOS.list({ prefix: `magos/${uid}/`, limit: 1000 })
+    if (objects.length >= tope)
+      return responder('Llegaste al límite de fotos. Escribe al administrador.', 429)
+    const ayer = Date.now() - 24 * 60 * 60 * 1000
+    if (objects.filter(o => o.uploaded.getTime() > ayer).length >= POR_DIA)
+      return responder('Muchas fotos por hoy. Intenta mañana.', 429)
 
     const tipo = request.headers.get('Content-Type')
     if (!TIPOS[tipo]) return responder('Solo JPG, PNG o WebP', 415)
