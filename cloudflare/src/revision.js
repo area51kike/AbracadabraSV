@@ -100,25 +100,57 @@ function perfil(fields) {
 // Identifica la versión exacta que viste, para no aprobar otra
 const version = documento => documento.updateTime.replace(/\D/g, '')
 
-async function enviarFotos(env, urls) {
+// Compara con lo último aprobado: qué foto es nueva, cuál se modificó y cuál se quitó
+function compararFotos(antes, ahora) {
+  const todas = x => [...new Set([x?.foto, ...(x?.galeria || [])].filter(Boolean))]
+  const viejas = todas(antes)
+  const actuales = todas(ahora)
+  const cambios = []
+  const reemplazadas = new Set()
+  const anotar = (url, rotulo, vieja) => {
+    if (!url || viejas.includes(url) || cambios.some(c => c.url === url)) return
+    const modificada = vieja && !actuales.includes(vieja)
+    if (modificada) reemplazadas.add(vieja)
+    cambios.push({ url, rotulo: `${rotulo} ${modificada ? 'modificada' : 'nueva'}` })
+  }
+  anotar(ahora.foto, 'Portada', antes?.foto)
+  // La posición solo sirve para reconocer una edición si no cambió la cantidad
+  const misma = antes?.galeria.length === ahora.galeria.length
+  ahora.galeria.forEach((url, i) =>
+    anotar(url, `Foto ${i + 1} de galería`, misma ? antes.galeria[i] : null)
+  )
+  // Una foto anterior que pasa a ser portada no es nueva, pero conviene verla
+  if (antes && ahora.foto !== antes.foto && viejas.includes(ahora.foto))
+    cambios.push({ url: ahora.foto, rotulo: 'Ahora es la portada' })
+  viejas
+    .filter(u => !actuales.includes(u) && !reemplazadas.has(u))
+    .forEach(url => cambios.push({ url, rotulo: '🗑️ Foto quitada' }))
+  return cambios
+}
+
+async function enviarFotos(env, fotos) {
   const ids = []
-  for (let i = 0; i < urls.length; i += 10) {
-    const grupo = urls.slice(i, i + 10)
+  for (let i = 0; i < fotos.length; i += 10) {
+    const grupo = fotos.slice(i, i + 10)
     const base = { chat_id: env.TELEGRAM_CHAT_ID, disable_notification: true }
     try {
       const enviados =
         grupo.length === 1
-          ? [await telegram(env, 'sendPhoto', { ...base, photo: grupo[0] })]
+          ? [await telegram(env, 'sendPhoto', {
+              ...base,
+              photo: grupo[0].url,
+              caption: grupo[0].rotulo
+            })]
           : await telegram(env, 'sendMediaGroup', {
               ...base,
-              media: grupo.map(media => ({ type: 'photo', media }))
+              media: grupo.map(f => ({ type: 'photo', media: f.url, caption: f.rotulo }))
             })
       ids.push(...enviados.map(m => m.message_id))
     } catch (error) {
       console.error(error)
       const aviso = await telegram(env, 'sendMessage', {
         ...base,
-        text: `No pude mostrar estas fotos:\n${grupo.join('\n')}`.slice(0, 4000)
+        text: `No pude mostrar estas fotos:\n${grupo.map(f => `${f.rotulo}: ${f.url}`).join('\n')}`.slice(0, 4000)
       })
       ids.push(aviso.message_id)
     }
@@ -151,10 +183,10 @@ export async function pedirRevision(env, uid, origenArchivos, sitio) {
     }).catch(() => {})
   }
 
-  const fotos = [...new Set([p.foto, ...p.galeria].filter(Boolean))]
-  const propias = fotos.filter(u => u.startsWith(`${origenArchivos}/f/magos/${uid}/`))
-  const externas = fotos.filter(u => !propias.includes(u))
-  const ids = await enviarFotos(env, propias)
+  const fotos = compararFotos(publicado, p)
+  const esPropia = f => f.url.startsWith(`${origenArchivos}/f/magos/${uid}/`)
+  const externas = fotos.filter(f => !esPropia(f))
+  const ids = await enviarFotos(env, fotos.filter(esPropia))
 
   const lineas = [
     esCambio ? '✏️ CAMBIOS en un perfil ya aprobado' : '🆕 PERFIL NUEVO',
@@ -164,9 +196,11 @@ export async function pedirRevision(env, uid, origenArchivos, sitio) {
     p.ciudad && `Ciudad: ${p.ciudad}`,
     p.frase && `Frase: ${p.frase}`,
     p.especialidades.length && `Especialidades: ${p.especialidades.join(', ')}`,
-    `Fotos: ${fotos.length}`,
+    fotos.length
+      ? `Cambios en fotos:\n${fotos.map(f => `• ${f.rotulo}`).join('\n')}`
+      : 'Fotos sin cambios',
     p.videos.length && `Videos:\n${p.videos.join('\n')}`,
-    externas.length && `⚠️ Fotos de fuera de tu servidor:\n${externas.join('\n')}`,
+    externas.length && `⚠️ Fotos de fuera de tu servidor:\n${externas.map(f => f.url).join('\n')}`,
     sitio && `Ver en la app (entra como admin): ${sitio}/#/mago/${uid}`,
     '',
     p.descripcion
