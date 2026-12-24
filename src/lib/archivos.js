@@ -21,3 +21,15 @@ export async function subirImagen(archivo, carpeta, alAvanzar) {
     envio.send(archivo)
   })
 }
+
+// Avisa al administrador que hay un perfil por revisar
+export async function avisarRevision() {
+  const servidor = import.meta.env.QCLI_UPLOAD_URL
+  if (!servidor) throw new Error('Falta QCLI_UPLOAD_URL en el archivo .env')
+  const token = await auth.currentUser.getIdToken()
+  const r = await fetch(`${servidor}/revisar`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` }
+  })
+  if (!r.ok) throw new Error(await r.text())
+}

@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { pedirRevision, responderBoton } from './revision.js'
 
 const LLAVES = createRemoteJWKSet(
   new URL(
@@ -43,7 +44,21 @@ export default {
       })
     }
 
-    if (request.method !== 'POST' || url.pathname !== '/subir')
+    // Telegram llama aquí cuando pulsas Aprobar o Rechazar
+    if (request.method === 'POST' && url.pathname === '/telegram') {
+      const secreto = request.headers.get('X-Telegram-Bot-Api-Secret-Token')
+      if (!env.TELEGRAM_WEBHOOK_SECRET || secreto !== env.TELEGRAM_WEBHOOK_SECRET)
+        return responder('No autorizado', 401)
+      const { callback_query: boton } = await request.json()
+      try {
+        if (boton) await responderBoton(env, boton)
+      } catch (error) {
+        console.error(error)
+      }
+      return responder('ok', 200)
+    }
+
+    if (request.method !== 'POST' || !['/subir', '/revisar'].includes(url.pathname))
       return responder('No existe', 404)
 
     const token = request.headers.get('Authorization')?.replace('Bearer ', '')
@@ -59,6 +74,17 @@ export default {
       return responder('Sesión no válida', 401)
     }
 
+    if (url.pathname === '/revisar') {
+      const sitio = env.ORIGENES.split(',').find(o => o.startsWith('https://'))
+      try {
+        await pedirRevision(env, uid, url.origin, sitio)
+      } catch (error) {
+        console.error(error)
+        return responder('No se pudo avisar al administrador', 502)
+      }
+      return responder(null, 204)
+    }
+
     // Solo quien tiene perfil de mago puede subir
     const perfil = await fetch(
       `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/magos/${uid}`,
@@ -67,7 +93,9 @@ export default {
     if (!perfil.ok) return responder('Primero crea tu perfil', 403)
 
     const { fields } = await perfil.json()
-    const tope = fields?.aprobado?.booleanValue ? TOTAL_APROBADO : TOTAL_SIN_APROBAR
+    // verificado: ya estuvo publicado y ahora tiene cambios en revisión
+    const confiable = fields?.aprobado?.booleanValue || fields?.verificado?.booleanValue
+    const tope = confiable ? TOTAL_APROBADO : TOTAL_SIN_APROBAR
     const { objects } = await env.ARCHIVOS.list({ prefix: `magos/${uid}/`, limit: 1000 })
     if (objects.length >= tope)
       return responder('Llegaste al límite de fotos. Escribe al administrador.', 429)

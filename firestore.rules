@@ -25,7 +25,7 @@ service cloud.firestore {
     match /magos/{uid} {
       function perfilValido() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['nombre','ciudad','descripcion','foto','galeria','videos','aprobado','creado','frase','color','especialidades','sinCuenta'])
+        return d.keys().hasOnly(['nombre','ciudad','descripcion','foto','galeria','videos','aprobado','creado','frase','color','especialidades','sinCuenta','verificado'])
           && texto(d.nombre, 60) && texto(d.descripcion, 1500)
           && d.get('frase', '').size() <= 100
           && d.get('color', '').size() <= 7
@@ -38,9 +38,23 @@ service cloud.firestore {
       allow create: if soy(uid) && perfilValido()
         && request.resource.data.aprobado == false
         && request.resource.data.creado == request.time;
-      allow update: if (soy(uid) && perfilValido()
-          && cambia(['nombre','ciudad','descripcion','foto','galeria','videos','frase','color','especialidades']))
+      // Cambiar algo que ve el público (todo menos el color) oculta el perfil
+      function pasaRevision() {
+        let tocados = request.resource.data.diff(resource.data).affectedKeys();
+        return (tocados.hasOnly(['color']) || request.resource.data.aprobado == false)
+          && (!tocados.hasAny(['aprobado']) || request.resource.data.aprobado == false)
+          && (!tocados.hasAny(['verificado'])
+            || (resource.data.aprobado == true && request.resource.data.verificado == true));
+      }
+      allow update: if (soy(uid) && perfilValido() && pasaRevision()
+          && cambia(['nombre','ciudad','descripcion','foto','galeria','videos','frase','color','especialidades','aprobado','verificado']))
         || (admin() && cambia(['aprobado']));
+    }
+
+    // Estado de la revisión: lo escribe solo el Worker
+    match /revisiones/{uid} {
+      allow read: if soy(uid) || admin();
+      allow write: if false;
     }
 
     // Datos de cobro: solo el propio mago; el cliente los recibe en su chat

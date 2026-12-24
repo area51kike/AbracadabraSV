@@ -17,8 +17,10 @@
       >
         {{
           aprobado
-            ? 'Tu perfil está publicado.'
-            : 'Tu perfil se publicará cuando un administrador lo apruebe.'
+            ? 'Tu perfil está publicado. Si cambias textos, fotos o videos, se ocultará hasta que lo revisemos.'
+            : rechazado
+              ? 'Tu perfil no fue aprobado. Corrígelo y guarda para enviarlo otra vez.'
+              : 'Tu perfil se publicará cuando un administrador lo apruebe.'
         }}
       </q-banner>
 
@@ -179,7 +181,7 @@ import {
 import { Dialog, Notify } from 'quasar'
 import { reactive, ref, watch } from 'vue'
 import EditorFoto from '@/components/EditorFoto.vue'
-import { subirImagen } from '@/lib/archivos.js'
+import { avisarRevision, subirImagen } from '@/lib/archivos.js'
 import { optimizarImagen } from '@/utils/imagen.js'
 import { avisarError, db, entrar, sesion } from '@/lib/firebase.js'
 
@@ -195,6 +197,8 @@ const form = reactive({
 })
 const videosTexto = ref('')
 const aprobado = ref(false)
+const rechazado = ref(false)
+let guardado = {} // lo que hay ahora en Firestore
 const existe = ref(false)
 const cargado = ref(false)
 const subiendo = ref(false)
@@ -211,6 +215,11 @@ async function cargar(usuario) {
     videosTexto.value = videos.join('\n')
     aprobado.value = snap.data().aprobado
     existe.value = true
+    guardado = snap.data()
+    if (!aprobado.value) {
+      const revision = await getDoc(doc(db, 'revisiones', usuario.uid)).catch(() => null)
+      rechazado.value = revision?.data()?.estado === 'rechazado'
+    }
   }
   cargado.value = true
 }
@@ -226,6 +235,43 @@ const fallos = ref([])
 const kb = bytes => `${Math.round(bytes / 1024)} KB`
 const referenciaPerfil = () => doc(db, 'magos', sesion.usuario.uid)
 
+const PREDETERMINADOS = { frase: '', color: '#5b2bd9', especialidades: [] }
+
+// Guarda solo lo que cambió; si lo ve el público, el perfil pasa a revisión
+async function actualizar(cambio) {
+  const nuevo = Object.fromEntries(
+    Object.entries(cambio).filter(
+      ([k, v]) => JSON.stringify(v) !== JSON.stringify(guardado[k] ?? PREDETERMINADOS[k])
+    )
+  )
+  const claves = Object.keys(nuevo)
+  if (!claves.length) return
+  if (claves.some(k => k !== 'color')) {
+    if (aprobado.value) nuevo.verificado = true
+    nuevo.aprobado = false
+  }
+  await updateDoc(referenciaPerfil(), nuevo)
+  guardado = { ...guardado, ...JSON.parse(JSON.stringify(nuevo)) }
+  if ('aprobado' in nuevo) {
+    aprobado.value = false
+    rechazado.value = false
+  }
+}
+
+// Si el aviso falla, el cambio ya quedó guardado
+async function enviarARevision() {
+  if (aprobado.value) return
+  try {
+    await avisarRevision()
+  } catch (error) {
+    console.error(error)
+    Notify.create({
+      type: 'warning',
+      message: 'Se guardó, pero no pudimos avisar al administrador. Pulsa "Guardar cambios" otra vez.'
+    })
+  }
+}
+
 async function procesar(archivo, carpeta, posicion) {
   Object.assign(progreso, {
     texto: `${posicion}Optimizando ${archivo.name}…`,
@@ -240,7 +286,7 @@ async function procesar(archivo, carpeta, posicion) {
     const url = await subirImagen(ligera, carpeta, v => (progreso.valor = v))
     const cambio =
       carpeta === 'perfil' ? { foto: url } : { galeria: [...form.galeria, url] }
-    await updateDoc(referenciaPerfil(), cambio)
+    await actualizar(cambio)
     Object.assign(form, cambio)
     Notify.create({ type: 'positive', message: `Foto guardada (${peso})` })
   } finally {
@@ -266,6 +312,7 @@ async function subir(archivos, carpeta) {
       })
     }
   }
+  await enviarARevision() // un solo aviso por tanda de fotos
   subiendo.value = false
 }
 
@@ -303,12 +350,13 @@ function conAnterior(nueva, galeria) {
 async function aplicar(cambio) {
   const antes = { foto: form.foto, galeria: [...form.galeria] }
   try {
-    await updateDoc(referenciaPerfil(), cambio)
+    await actualizar(cambio)
     Object.assign(form, cambio)
+    await enviarARevision()
     Notify.create({
       message: 'Cambio guardado',
       timeout: 8000,
-      actions: [{ label: 'Deshacer', color: 'amber', handler: () => updateDoc(referenciaPerfil(), antes).then(() => Object.assign(form, antes)).catch(avisarError) }]
+      actions: [{ label: 'Deshacer', color: 'amber', handler: () => actualizar(antes).then(() => Object.assign(form, antes)).then(enviarARevision).catch(avisarError) }]
     })
   } catch (error) {
     avisarError(error)
@@ -350,8 +398,9 @@ function subirGaleria(archivos) {
 async function quitar(i) {
   const galeria = form.galeria.filter((_, n) => n !== i)
   try {
-    await updateDoc(referenciaPerfil(), { galeria })
+    await actualizar({ galeria })
     form.galeria = galeria
+    await enviarARevision()
     Notify.create('Foto quitada')
   } catch (error) {
     avisarError(error)
@@ -375,14 +424,17 @@ async function guardar() {
       .slice(0, 6)
   }
   try {
-    if (existe.value) await updateDoc(referencia, datos)
-    else
+    if (existe.value) await actualizar(datos)
+    else {
       await setDoc(referencia, {
         ...datos,
         aprobado: false,
         creado: serverTimestamp()
       })
+      guardado = JSON.parse(JSON.stringify(datos))
+    }
     existe.value = true
+    await enviarARevision()
     Notify.create({ type: 'positive', message: 'Perfil guardado' })
     router.push(`/mago/${sesion.usuario.uid}`)
   } catch (error) {

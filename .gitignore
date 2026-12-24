@@ -24,3 +24,8 @@ node_modules
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Secretos y datos locales de Cloudflare
+*firebase-adminsdk*.json
+.wrangler
+.dev.vars
