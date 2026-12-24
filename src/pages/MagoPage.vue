@@ -12,6 +12,9 @@
     <p v-else-if="!mago">No encontramos este perfil.</p>
 
     <template v-else>
+      <q-banner v-if="vistaPrevia" rounded class="bg-orange-1 q-mb-md">
+        Vista previa de cambios en revisión. El público todavía no los ve.
+      </q-banner>
       <section class="perfil" :style="{ borderTop: `8px solid ${mago.color || '#5b2bd9'}` }">
         <img
           v-if="mago.foto"
@@ -121,7 +124,7 @@
         </q-card>
       </template>
 
-      <section v-if="!mago.sinCuenta" class="contratar no-print">
+      <section v-if="publicado && !mago.sinCuenta" class="contratar no-print">
         <h2>Contratar a {{ mago.nombre }}</h2>
         <p>Envía los datos de tu evento y acuerden el precio en el chat.</p>
         <q-btn
@@ -184,7 +187,7 @@ import {
   serverTimestamp,
   where
 } from 'firebase/firestore'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CalendarioEvento from '@/components/CalendarioEvento.vue'
 import {
@@ -255,10 +258,24 @@ const bloques = [
   }
 ]
 
-async function cargar() {
+const publicado = ref(null)
+const vistaPrevia = ref(false)
+
+// El dueño y el admin ven los cambios pendientes; el resto, lo aprobado
+async function verBorrador() {
+  if (!sesion.lista || !(sesion.admin || sesion.usuario?.uid === params.id)) return
   const snap = await getDoc(doc(db, 'magos', params.id))
-  if (!snap.exists()) return
+  if (!snap.exists() || snap.data().aprobado) return
   mago.value = { id: snap.id, ...snap.data() }
+  vistaPrevia.value = true
+}
+
+async function cargar() {
+  const snap = await getDoc(doc(db, 'publicados', params.id))
+  if (snap.exists()) {
+    publicado.value = { id: snap.id, ...snap.data() }
+    mago.value = publicado.value
+  }
   testimonios.value = lista(
     await getDocs(
       query(
@@ -276,7 +293,7 @@ async function solicitar() {
     const nueva = await addDoc(collection(db, 'contrataciones'), {
       ...form,
       magoId: mago.value.id,
-      magoNombre: mago.value.nombre,
+      magoNombre: publicado.value.nombre,
       clienteId: sesion.usuario.uid,
       clienteNombre: sesion.usuario.displayName || 'Cliente',
       estado: 'solicitada',
@@ -291,8 +308,13 @@ async function solicitar() {
 }
 
 if (configurado) {
-  cargar()
-    .catch(avisarError)
-    .finally(() => (cargando.value = false))
+  const carga = cargar()
+  carga.catch(avisarError).finally(() => (cargando.value = false))
+  // El borrador se pide después, para que la versión pública no lo tape
+  watch(
+    () => sesion.lista && sesion.usuario,
+    () => carga.then(verBorrador).catch(() => {}),
+    { immediate: true }
+  )
 }
 </script>

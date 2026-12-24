@@ -248,6 +248,16 @@ export async function responderBoton(env, boton) {
     { aprobado: { booleanValue: aprobar } },
     `&currentDocument.updateTime=${encodeURIComponent(documento.updateTime)}`
   )
+  // Solo al aprobar cambia lo que ve el público; al rechazar sigue la versión anterior
+  if (aprobar) {
+    const r = await firestore(env, `publicados/${uid}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        fields: { ...documento.fields, aprobado: { booleanValue: true } }
+      })
+    })
+    if (!r.ok) throw new Error(`Firestore ${r.status}: ${await r.text()}`)
+  }
   await escribir(env, `revisiones/${uid}`, {
     estado: { stringValue: aprobar ? 'aprobado' : 'rechazado' },
     ...(aprobar && {

@@ -57,8 +57,7 @@ import {
   getDocs,
   limit,
   query,
-  startAfter,
-  where
+  startAfter
 } from 'firebase/firestore'
 import { computed, ref } from 'vue'
 import { avisarError, configurado, db } from '@/lib/firebase.js'
@@ -85,11 +84,11 @@ async function cargar(reiniciar) {
     ultimo = null
   }
   cargando.value = true
-  const filtros = [where('aprobado', '==', true)]
+  const filtros = []
   if (ultimo) filtros.push(startAfter(ultimo))
   try {
     const snap = await getDocs(
-      query(collection(db, 'magos'), ...filtros, limit(POR_PAGINA))
+      query(collection(db, 'publicados'), ...filtros, limit(POR_PAGINA))
     )
     if (mio !== turno) return
     magos.value.push(...snap.docs.map(d => ({ id: d.id, ...d.data() })))

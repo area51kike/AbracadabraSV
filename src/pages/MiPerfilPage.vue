@@ -17,10 +17,10 @@
       >
         {{
           aprobado
-            ? 'Tu perfil está publicado. Si cambias textos, fotos o videos, se ocultará hasta que lo revisemos.'
+            ? 'Tu perfil está publicado. Si cambias textos, fotos o videos, el público seguirá viendo la versión anterior hasta que los revisemos.'
             : rechazado
-              ? 'Tu perfil no fue aprobado. Corrígelo y guarda para enviarlo otra vez.'
-              : 'Tu perfil se publicará cuando un administrador lo apruebe.'
+              ? 'Tus cambios no fueron aprobados. Corrígelos y guarda para enviarlos otra vez.'
+              : 'En revisión. Si ya estabas publicado, se sigue viendo tu versión anterior.'
         }}
       </q-banner>
 
@@ -251,6 +251,9 @@ async function actualizar(cambio) {
     nuevo.aprobado = false
   }
   await updateDoc(referenciaPerfil(), nuevo)
+  // El color se ve al instante; falla sin problema si aún no está publicado
+  if ('color' in nuevo)
+    await updateDoc(doc(db, 'publicados', sesion.usuario.uid), { color: nuevo.color }).catch(() => {})
   guardado = { ...guardado, ...JSON.parse(JSON.stringify(nuevo)) }
   if ('aprobado' in nuevo) {
     aprobado.value = false

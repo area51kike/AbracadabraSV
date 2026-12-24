@@ -51,6 +51,14 @@ service cloud.firestore {
         || (admin() && cambia(['aprobado']));
     }
 
+    // Lo que ve el público: la última versión aprobada
+    match /publicados/{uid} {
+      allow read: if true;
+      allow write: if admin();
+      // El color no pasa por revisión
+      allow update: if soy(uid) && cambia(['color']) && request.resource.data.color.size() <= 7;
+    }
+
     // Estado de la revisión: lo escribe solo el Worker
     match /revisiones/{uid} {
       allow read: if soy(uid) || admin();
@@ -71,8 +79,7 @@ service cloud.firestore {
       allow create: if soy(request.resource.data.clienteId)
         && request.resource.data.keys().hasOnly(['fechaEvento','horaEvento','lugar','detalle','magoId','magoNombre','clienteId','clienteNombre','estado','creado'])
         && request.resource.data.magoId != request.auth.uid
-        && get(/databases/$(database)/documents/magos/$(request.resource.data.magoId)).data.aprobado == true
-        && request.resource.data.magoNombre == get(/databases/$(database)/documents/magos/$(request.resource.data.magoId)).data.nombre
+        && request.resource.data.magoNombre == get(/databases/$(database)/documents/publicados/$(request.resource.data.magoId)).data.nombre
         && texto(request.resource.data.clienteNombre, 100)
         && fechaVigente(request.resource.data.fechaEvento)
         && request.resource.data.horaEvento is string
